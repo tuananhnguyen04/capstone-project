@@ -15,13 +15,11 @@ Một nền tảng học tập thông minh sử dụng AI, cung cấp gia sư �
 ### Backend
 - Django 4.x
 - Django REST Framework
-- PostgreSQL
+- MySQL
 - Vertex AI / Google Cloud
 
 ### Frontend
-- React.js
-- Vite
-- Axios
+- Angular
 
 ### Infrastructure
 - Docker & Docker Compose
