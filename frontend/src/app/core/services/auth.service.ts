@@ -14,6 +14,10 @@ export class AuthService {
     return this.http.post(this.apiUrl, credentials);
   }
 
+  loginWithGoogle(idToken: string): Observable<any> {
+    return this.http.post('http://localhost:8000/api/auth/google', { idToken });
+  }
+
   saveToken(token: string): void {
     if (typeof window !== 'undefined') {
       localStorage.setItem('auth_token', token);

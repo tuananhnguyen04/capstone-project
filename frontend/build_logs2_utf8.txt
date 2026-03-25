@@ -1,0 +1,354 @@
+﻿[33mΓ¥»[39m Building...
+node.exe : ERROR v 
+[Error]: NG0201
+At C:\Program Files\nod
+ejs\npx.ps1:29 char:3
++   & $NODE_EXE 
+$NPX_CLI_JS $args
++   ~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~
+    + CategoryInfo     
+         : NotSpecifi  
+  ed: (ERROR v [Erro   
+ r]: NG0201:String)    
+ [], RemoteExcepti    
+on
+    + FullyQualifiedEr 
+   rorId : NativeComm  
+  andError
+ 
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/652f80d9-6368
+-40a8-9839-ebdfc198cfb2
+/chunk-SXHFGXTQ.mjs:5:6
+891)
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/652f80d9-6368
+-40a8-9839-ebdfc198cfb2
+/chunk-SXHFGXTQ.mjs:5:6
+836)
+    at dt.retrieve (fil
+e:///D:/Capstone2---C2S
+E.07/frontend/.angular/
+prerender-root/652f80d9
+-6368-40a8-9839-ebdfc19
+8cfb2/chunk-SXHFGXTQ.mj
+s:5:5990)
+    at vg (file:///D:/C
+apstone2---C2SE.07/fron
+tend/.angular/prerender
+-root/652f80d9-6368-40a
+8-9839-ebdfc198cfb2/chu
+nk-SXHFGXTQ.mjs:5:2357)
+    at X (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/652f80d9-6368-40a8
+-9839-ebdfc198cfb2/chun
+k-SXHFGXTQ.mjs:5:2459)
+    at m (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/652f80d9-6368-40a8
+-9839-ebdfc198cfb2/chun
+k-SXHFGXTQ.mjs:5:2491)
+    at new e (file:///D
+:/Capstone2---C2SE.07/f
+rontend/.angular/preren
+der-root/652f80d9-6368-
+40a8-9839-ebdfc198cfb2/
+main.server.mjs:75:4672
+)
+    at uc.╔╡fac [as 
+factory] (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/652f80d9-6368-40a8
+-9839-ebdfc198cfb2/main
+.server.mjs:75:7035)
+    at dt.hydrate (file
+:///D:/Capstone2---C2SE
+.07/frontend/.angular/p
+rerender-root/652f80d9-
+6368-40a8-9839-ebdfc198
+cfb2/chunk-SXHFGXTQ.mjs
+:5:7445)
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/652f80d9-6368
+-40a8-9839-ebdfc198cfb2
+/chunk-SXHFGXTQ.mjs:5:6
+764) {
+  code: -201
+}
+unhandledRejection v 
+[Error]: NG0201
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/529a5f71-c920
+-4c56-821f-9e33c4836120
+/chunk-SXHFGXTQ.mjs:5:6
+891)
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/529a5f71-c920
+-4c56-821f-9e33c4836120
+/chunk-SXHFGXTQ.mjs:5:6
+836)
+    at dt.retrieve (fil
+e:///D:/Capstone2---C2S
+E.07/frontend/.angular/
+prerender-root/529a5f71
+-c920-4c56-821f-9e33c48
+36120/chunk-SXHFGXTQ.mj
+s:5:5990)
+    at vg (file:///D:/C
+apstone2---C2SE.07/fron
+tend/.angular/prerender
+-root/529a5f71-c920-4c5
+6-821f-9e33c4836120/chu
+nk-SXHFGXTQ.mjs:5:2357)
+    at X (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/529a5f71-c920-4c56
+-821f-9e33c4836120/chun
+k-SXHFGXTQ.mjs:5:2459)
+    at m (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/529a5f71-c920-4c56
+-821f-9e33c4836120/chun
+k-SXHFGXTQ.mjs:5:2491)
+    at new e (file:///D
+:/Capstone2---C2SE.07/f
+rontend/.angular/preren
+der-root/529a5f71-c920-
+4c56-821f-9e33c4836120/
+main.server.mjs:75:4672
+)
+    at uc.╔╡fac [as 
+factory] (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/529a5f71-c920-4c56
+-821f-9e33c4836120/main
+.server.mjs:75:7035)
+    at dt.hydrate (file
+:///D:/Capstone2---C2SE
+.07/frontend/.angular/p
+rerender-root/529a5f71-
+c920-4c56-821f-9e33c483
+6120/chunk-SXHFGXTQ.mjs
+:5:7445)
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/529a5f71-c920
+-4c56-821f-9e33c4836120
+/chunk-SXHFGXTQ.mjs:5:6
+764) {
+  code: -201
+}
+unhandledRejection v 
+[Error]: NG0201
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/529a5f71-c920
+-4c56-821f-9e33c4836120
+/chunk-SXHFGXTQ.mjs:5:6
+891)
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/529a5f71-c920
+-4c56-821f-9e33c4836120
+/chunk-SXHFGXTQ.mjs:5:6
+836)
+    at dt.retrieve (fil
+e:///D:/Capstone2---C2S
+E.07/frontend/.angular/
+prerender-root/529a5f71
+-c920-4c56-821f-9e33c48
+36120/chunk-SXHFGXTQ.mj
+s:5:5990)
+    at vg (file:///D:/C
+apstone2---C2SE.07/fron
+tend/.angular/prerender
+-root/529a5f71-c920-4c5
+6-821f-9e33c4836120/chu
+nk-SXHFGXTQ.mjs:5:2357)
+    at X (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/529a5f71-c920-4c56
+-821f-9e33c4836120/chun
+k-SXHFGXTQ.mjs:5:2459)
+    at m (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/529a5f71-c920-4c56
+-821f-9e33c4836120/chun
+k-SXHFGXTQ.mjs:5:2491)
+    at new e (file:///D
+:/Capstone2---C2SE.07/f
+rontend/.angular/preren
+der-root/529a5f71-c920-
+4c56-821f-9e33c4836120/
+main.server.mjs:75:4672
+)
+    at uc.╔╡fac [as 
+factory] (file:///D:/Ca
+pstone2---C2SE.07/front
+end/.angular/prerender-
+root/529a5f71-c920-4c56
+-821f-9e33c4836120/main
+.server.mjs:75:7035)
+    at dt.hydrate (file
+:///D:/Capstone2---C2SE
+.07/frontend/.angular/p
+rerender-root/529a5f71-
+c920-4c56-821f-9e33c483
+6120/chunk-SXHFGXTQ.mjs
+:5:7445)
+    at dt.get (file:///
+D:/Capstone2---C2SE.07/
+frontend/.angular/prere
+nder-root/529a5f71-c920
+-4c56-821f-9e33c4836120
+/chunk-SXHFGXTQ.mjs:5:6
+764) {
+  code: -201
+}
+[32mΓ£ö[39m Building...
+[35mBrowser bundles[39m     
+[1mInitial chunk files[22m [2m | [22m[1mNames[22m                    [2m | [22m [1mRaw size[22m[2m | [22m[1mEstimated transfer size[22m
+[32mchunk-ZLSO5ONY.js[39m   [2m | [22m[2m-[22m                        [2m | [22m[36m165.46 kB[39m[2m | [22m               [36m49.17 kB[39m
+[32mchunk-RW37SBG6.js[39m   [2m | [22m[2m-[22m                        [2m | [22m[36m141.36 kB[39m[2m | [22m               [36m36.43 kB[39m
+[32mstyles-DHEC67OJ.css[39m [2m | [22m[2mstyles[22m                   [2m | [22m [36m73.70 kB[39m[2m | [22m               [36m18.15 kB[39m
+[32mchunk-EAPIMEID.js[39m   [2m | [22m[2m-[22m                        [2m | [22m [36m35.98 kB[39m[2m | [22m                [36m7.80 kB[39m
+[32mmain-IMXNWXJ6.js[39m    [2m | [22m[2mmain[22m                     [2m | [22m [36m31.69 kB[39m[2m | [22m                [36m7.09 kB[39m
+
+[1m [22m                   [2m | [22m[1mInitial total[22m            [2m | [22m[1m448.19 kB[22m[2m | [22m              [1m118.64 kB[22m
+
+[1mLazy chunk files[22m    [2m | [22m[1mNames[22m                    [2m | [22m [1mRaw size[22m[2m | [22m[1mEstimated transfer size[22m
+[32mchunk-7HKEFIC4.js[39m   [2m | [22m[2muser-management-component[22m[2m | [22m [36m26.14 kB[39m[2m | [22m                [36m5.38 kB[39m
+[32mchunk-SXRB47TA.js[39m   [2m | [22m[2madmin-dashboard-component[22m[2m | [22m [36m22.66 kB[39m[2m | [22m                [36m4.91 kB[39m
+[32mchunk-E4FWCHDW.js[39m   [2m | [22m[2manalytics-component[22m      [2m | [22m [36m21.10 kB[39m[2m | [22m                [36m4.45 kB[39m
+[32mchunk-K7KNSV4G.js[39m   [2m | [22m[2mdashboard[22m                [2m | [22m[36m309 bytes[39m[2m | [22m              [36m309 bytes[39m
+
+
+[35mServer bundles[39m      
+[1mInitial chunk files[22m [2m | [22m[1mNames[22m                    [2m | [22m [1mRaw size[22m
+[32mserver.mjs[39m          [2m | [22m[2mserver[22m                   [2m | [22m[36m810.38 kB[39m[2m | [22m                       
+[32mmain.server.mjs[39m     [2m | [22m[2mmain.server[22m              [2m | [22m[36m470.40 kB[39m[2m | [22m                       
+[32mpolyfills.server.mjs[39m[2m | [22m[2mpolyfills.server[22m         [2m | [22m[36m233.25 kB[39m[2m | [22m                       
+[32mchunk-SXHFGXTQ.mjs[39m  [2m | [22m[2m-[22m                        [2m | [22m[36m163.97 kB[39m[2m | [22m                       
+[32mchunk-ALY2HVEF.mjs[39m  [2m | [22m[2m-[22m                        [2m | [22m[36m141.25 kB[39m[2m | [22m                       
+[32mchunk-M23WJV3N.mjs[39m  [2m | [22m[2m-[22m                        [2m | [22m [36m36.05 kB[39m[2m | [22m                       
+[32mchunk-L2MVFUKD.mjs[39m  [2m | [22m[2m-[22m                        [2m | [22m  [36m1.32 kB[39m[2m | [22m                       
+[32mchunk-T55IDOPT.mjs[39m  [2m | [22m[2m-[22m                        [2m | [22m[36m976 bytes[39m[2m | [22m                       
+
+[1mLazy chunk files[22m    [2m | [22m[1mNames[22m                    [2m | [22m [1mRaw size[22m
+[32mchunk-H2EMQYTH.mjs[39m  [2m | [22m[2muser-management-component[22m[2m | [22m [36m26.21 kB[39m[2m | [22m                       
+[32mchunk-IRZ7FA55.mjs[39m  [2m | [22m[2madmin-dashboard-component[22m[2m | [22m [36m22.72 kB[39m[2m | [22m                       
+[32mchunk-3BISH2LQ.mjs[39m  [2m | [22m[2manalytics-component[22m      [2m | [22m [36m21.16 kB[39m[2m | [22m                       
+[32mchunk-RHDGF2TI.mjs[39m  [2m | [22m[2mxhr2[22m                     [2m | [22m [36m12.14 kB[39m[2m | [22m                       
+[32mchunk-N3SI5I4Q.mjs[39m  [2m | [22m[2mxhr2[22m                     [2m | [22m [36m12.07 kB[39m[2m | [22m                       
+[32mchunk-EJJKUG2Z.mjs[39m  [2m | [22m[2mdashboard[22m                [2m | [22m[36m372 bytes[39m[2m | [22m                       
+
+[35mPrerendered 8 static routes.[39m
+Application bundle generation failed. [12.033 seconds] - 2026-03-24T18:13:36.311Z
+
+[1m[33m[33mΓû▓ [43;
+33m[[43;30mWARNING[43
+;33m][0m [1mcss-inlin
+e-fonts:https://fonts.g
+oogleapis.com/css2?fami
+ly=Be+Vietnam+Pro:wght@
+300;400;500;600;700&dis
+play=swap exceeded 
+maximum budget. Budget 
+4.00 kB was not met by 
+7.73 kB with a total 
+of 11.73 kB.[0m
+
+
+[33mΓû▓ [43;33m[[43;
+30mWARNING[43;33m][0m
+ [1mcss-inline-fonts:h
+ttps://fonts.googleapis
+.com/css2?family=Be+Vie
+tnam+Pro:wght@300;400;5
+00;600;700&display=swap
+ exceeded maximum 
+budget. Budget 4.00 kB 
+was not met by 8.69 kB 
+with a total of 12.69 
+kB.[0m
+
+
+[33mΓû▓ [43;33m[[43;
+30mWARNING[43;33m][0m
+ [1mcss-inline-fonts:h
+ttps://fonts.googleapis
+.com/css2?family=Be+Vie
+tnam+Pro:wght@300;400;5
+00;600;700&display=swap
+ exceeded maximum 
+budget. Budget 4.00 kB 
+was not met by 8.01 kB 
+with a total of 12.01 
+kB.[0m
+
+[39m[22m
+[1m[31m[31mX [41;31
+m[[41;97mERROR[41;31m
+][0m [1mcss-inline-fo
+nts:https://fonts.googl
+eapis.com/css2?family=B
+e+Vietnam+Pro:wght@300;
+400;500;600;700&display
+=swap exceeded maximum 
+budget. Budget 8.00 kB 
+was not met by 3.73 kB 
+with a total of 11.73 
+kB.[0m
+
+
+[31mX [41;31m[[41;97
+mERROR[41;31m][0m [1
+mcss-inline-fonts:https
+://fonts.googleapis.com
+/css2?family=Be+Vietnam
++Pro:wght@300;400;500;6
+00;700&display=swap 
+exceeded maximum 
+budget. Budget 8.00 kB 
+was not met by 4.69 kB 
+with a total of 12.69 
+kB.[0m
+
+
+[31mX [41;31m[[41;97
+mERROR[41;31m][0m [1
+mcss-inline-fonts:https
+://fonts.googleapis.com
+/css2?family=Be+Vietnam
++Pro:wght@300;400;500;6
+00;700&display=swap 
+exceeded maximum 
+budget. Budget 8.00 kB 
+was not met by 4.01 kB 
+with a total of 12.01 
+kB.[0m
+
+[39m[22m
