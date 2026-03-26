@@ -1,24 +1,37 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 class CustomUser(AbstractUser):
     ROLE_CHOICES = (
-        ('ADMIN', 'Admin'),
-        ('USER', 'User'),
+        ('student', 'Student'),
+        ('admin', 'Admin'),
     )
-    role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='USER')
 
-    def __str__(self):
-        return f"{self.username} - {self.role}"
-
-class LearningPath(models.Model):
-    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='learning_path')
-    # Using 'apps.curriculum.Chapter' to avoid circular import if necessary, 
-    # though users doesn't import from curriculum yet.
-    current_chapter = models.ForeignKey('curriculum.Chapter', on_delete=models.SET_NULL, null=True, blank=True)
-    progress_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    # --- Các field thông tin user ---
+    student_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    full_name = models.CharField(max_length=120)
+    email = models.EmailField(unique=True)
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='student')
+    birth_year = models.SmallIntegerField(null=True, blank=True)
+    grade = models.SmallIntegerField(null=True, blank=True) # TINYINT in SQL
+    
+    # --- Field ảnh đại diện ---
+    #  để lưu link ảnh khi user đăng nhập bằng Google
+    avatar_url = models.CharField(max_length=500, null=True, blank=True)
+    #  Dành cho trường hợp user muốn upload trực tiếp file ảnh từ máy
+    avatar = models.ImageField(upload_to='avatars/', null=True, blank=True)
+    
+    # --- Trạng thái và Thời gian ---
+    deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        db_table = 'users'
+        indexes = [
+            models.Index(fields=['role', 'grade'], name='idx_role_grade'),
+        ]
+
     def __str__(self):
-        return f"Progress for {self.user.username}"
+        return f"{self.username} - {self.role}"

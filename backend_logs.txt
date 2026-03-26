@@ -18,5 +18,5 @@ Traceback (most recent call last):
   File "/usr/local/lib/python3.12/site-packages/django/core/management/commands/migrate.py", line 120, in handle
     executor.loader.check_consistent_history(connection)
   File "/usr/local/lib/python3.12/site-packages/django/db/migrations/loader.py", line 327, in check_consistent_history
-    raise InconsistentMigrationHistory(
+    raise InconsistentMigrationHistory()
 django.db.migrations.exceptions.InconsistentMigrationHistory: Migration admin.0001_initial is applied before its dependency users.0001_initial on database 'default'.

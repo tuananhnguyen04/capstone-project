@@ -12,14 +12,14 @@
       <h2 class="title">Chào mừng trở lại!</h2>
       <p class="subtitle">Đăng nhập vào tài khoản của bạn</p>
 
-      <div class="social-login">
-        <span>Hoặc đăng nhập bằng:</span>
-        <button class="social-btn" (click)="loginWithGoogle()" type="button">
-          <img
-            src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"
-            alt="Google"
-          />
-        </button>
+      <div class="divider-wrapper">
+        <div class="divider-line"></div>
+        <span class="divider-text">Hoặc đăng nhập với</span>
+        <div class="divider-line"></div>
+      </div>
+
+      <div class="google-wrapper">
+        <div id="google-btn"></div>
       </div>
 
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">

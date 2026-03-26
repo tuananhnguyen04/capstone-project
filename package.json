@@ -1,5 +1,8 @@
 {
   "devDependencies": {
     "@types/node": "^25.5.0"
+  },
+  "dependencies": {
+    "@abacritt/angularx-social-login": "^2.5.1"
   }
 }
