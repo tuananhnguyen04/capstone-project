@@ -59,7 +59,7 @@ class LearningPath(models.Model):
     class Meta:
         db_table = 'learning_paths'
         indexes = [
-            models.Index(fields=['user', 'subject'], name='idx_user_subject_path'),
+            models.Index(fields=['user', 'subject'], name='idx_lp_user_subject'),
         ]
 
     def __str__(self):

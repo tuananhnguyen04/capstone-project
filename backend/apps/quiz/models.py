@@ -58,7 +58,7 @@ class PlacementAttempt(models.Model):
     class Meta:
         db_table = 'placement_attempts'
         indexes = [
-            models.Index(fields=['user', 'test'], name='idx_user_ptest'),
+            models.Index(fields=['user', 'test'], name='idx_pa_user_test'),
         ]
 
     def __str__(self):
@@ -79,7 +79,7 @@ class PlacementAnswer(models.Model):
     class Meta:
         db_table = 'placement_answers'
         indexes = [
-            models.Index(fields=['attempt'], name='idx_pattempt'),
+            models.Index(fields=['attempt'], name='idx_pa_attempt'),
         ]
 
     def __str__(self):
@@ -156,7 +156,7 @@ class QuizAttemptAnswer(models.Model):
     class Meta:
         db_table = 'quiz_attempt_answers'
         indexes = [
-            models.Index(fields=['attempt'], name='idx_qattempt'),
+            models.Index(fields=['attempt'], name='idx_qaa_attempt'),
         ]
 
     def __str__(self):

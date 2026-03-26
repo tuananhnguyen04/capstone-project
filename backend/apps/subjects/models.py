@@ -9,5 +9,8 @@ class Subject(models.Model):
     is_active = models.BooleanField(default=True)
     sort_order = models.SmallIntegerField(default=0) # TINYINT in SQL
 
+    class Meta:
+        db_table = 'subjects'
+
     def __str__(self):
         return f"{self.code} - {self.name_en}"

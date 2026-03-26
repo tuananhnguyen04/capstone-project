@@ -13,7 +13,7 @@ class ChatSession(models.Model):
     class Meta:
         db_table = 'chat_sessions'
         indexes = [
-            models.Index(fields=['user', 'subject'], name='idx_chat_user_subject'),
+            models.Index(fields=['user', 'subject'], name='idx_cs_user_subject'),
         ]
 
     def __str__(self):
