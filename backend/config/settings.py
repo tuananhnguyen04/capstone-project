@@ -1,8 +1,12 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
-# Thư mục gốc của project
+# Thư mục gốc của project (backend/)
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load .env từ thư mục gốc của repo (../.env)
+load_dotenv(os.path.join(BASE_DIR.parent, '.env'))
 
 # Bảo mật và Debug
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-key-tam-thoi-cho-dev')

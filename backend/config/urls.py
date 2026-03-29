@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, include
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth import authenticate
@@ -81,10 +81,11 @@ def login_api(request):
             return JsonResponse({"error": str(e)}, status=400)
     return JsonResponse({"message": "Chỉ nhận POST"}, status=405)
 
-from django.urls import path, include
-
 # 3. DANH SÁCH ĐƯỜNG DẪN
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/auth/', include('apps.users.urls')),
+    path('api/chat/', include('apps.chat.urls')),
+    path('api/subjects/', include('apps.subjects.urls')),
+    path('api/quiz/', include('apps.quiz.urls')),
 ]
