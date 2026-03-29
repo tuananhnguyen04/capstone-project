@@ -10,6 +10,10 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
   { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard').then(m => m.Dashboard), canActivate: [authGuard] },
+  { path: 'profile', loadComponent: () => import('./profile/profile.component').then(m => m.ProfileComponent), canActivate: [authGuard] },
+  { path: 'chat/:id', loadComponent: () => import('./chat/chat.component').then(m => m.ChatComponent), canActivate: [authGuard] },
+  { path: 'quiz/:subjectId', loadComponent: () => import('./quiz/quiz-list.component').then(m => m.QuizListComponent), canActivate: [authGuard] },
+  { path: 'quiz/take/:quizId', loadComponent: () => import('./quiz/quiz-detail.component').then(m => m.QuizComponent), canActivate: [authGuard] },
   {
     path: 'admin',
     canActivate: [authGuard, adminGuard],

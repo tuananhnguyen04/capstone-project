@@ -1,109 +1,64 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
-
-interface User {
-  id: number;
-  name: string;
-  email: string;
-  avatarColor: string;
-}
 
 @Component({
   selector: 'app-user-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
-  templateUrl: './user-management.component.html',
-  styleUrls: ['./user-management.component.css']
+  imports: [CommonModule],
+  template: `
+    <div class="user-mgmt-wrapper">
+      <header class="header">
+        <h1>Quản lý người dùng</h1>
+        <button class="btn-add"><i class="fas fa-plus"></i> Thêm người mới</button>
+      </header>
+
+      <div class="table-container">
+        <table class="user-table">
+          <thead>
+            <tr>
+              <th>Họ tên</th>
+              <th>Email</th>
+              <th>Vai trò</th>
+              <th>Ngày tham gia</th>
+              <th>Hành động</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let user of mockUsers">
+              <td>{{ user.name }}</td>
+              <td>{{ user.email }}</td>
+              <td><span class="role-badge" [ngClass]="user.role">{{ user.role }}</span></td>
+              <td>{{ user.joinedAt }}</td>
+              <td>
+                <button class="btn-icon edit"><i class="fas fa-edit"></i></button>
+                <button class="btn-icon delete"><i class="fas fa-trash"></i></button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `,
+  styles: [`
+    .user-mgmt-wrapper { padding: 2rem; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+    .btn-add { background: #1a56db; color: white; padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; }
+    .table-container { background: white; border-radius: 12px; border: 1px solid #e5e7eb; overflow: hidden; }
+    .user-table { width: 100%; border-collapse: collapse; }
+    .user-table th, .user-table td { padding: 1.25rem; text-align: left; border-bottom: 1px solid #f3f4f6; }
+    .role-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+    .role-badge.admin { background: #fee2e2; color: #991b1b; }
+    .role-badge.user { background: #e0e7ff; color: #4338ca; }
+    .btn-icon { background: none; border: none; font-size: 1rem; cursor: pointer; margin-right: 0.5rem; }
+    .edit { color: #3b82f6; }
+    .delete { color: #ef4444; }
+  `]
 })
 export class UserManagementComponent implements OnInit {
-
-  users: User[] = [
-    { id: 1,  name: 'Nguyễn Văn An',    email: 'an.nguyen@gmail.com',    avatarColor: '#1565c0' },
-    { id: 2,  name: 'Trần Thị Bình',    email: 'binh.tran@gmail.com',    avatarColor: '#00897b' },
-    { id: 3,  name: 'Lê Hoàng Nam',     email: 'nam.le@gmail.com',       avatarColor: '#f57c00' },
-    { id: 4,  name: 'Phạm Minh Châu',   email: 'chau.pham@gmail.com',    avatarColor: '#7b1fa2' },
-    { id: 5,  name: 'Võ Thị Diễm',      email: 'diem.vo@gmail.com',      avatarColor: '#c62828' },
-    { id: 6,  name: 'Nguyễn Thị Lan',   email: 'lan.nguyen@gmail.com',   avatarColor: '#0288d1' },
-    { id: 7,  name: 'Trần Quốc Bảo',    email: 'bao.tran@gmail.com',     avatarColor: '#00897b' },
-    { id: 8,  name: 'Lê Thị Hương',     email: 'huong.le@gmail.com',     avatarColor: '#f57c00' },
+  mockUsers = [
+    { name: 'Admin Hệ Thống', email: 'admin@edututor.ai', role: 'admin', joinedAt: '2026-01-01' },
+    { name: 'Nguyễn Văn A', email: 'vana@gmail.com', role: 'user', joinedAt: '2026-03-20' },
+    { name: 'Trần Thị B', email: 'thib@gmail.com', role: 'user', joinedAt: '2026-03-25' }
   ];
-
-  filteredUsers: User[] = [];
-  searchQuery = '';
-
-  showModal = false;
-  showDeleteModal = false;
-  isEditing = false;
-  selectedUser: User | null = null;
-
-  form = { name: '', email: '', password: '' };
-
-  private readonly colors = ['#1565c0','#00897b','#f57c00','#7b1fa2','#c62828','#0288d1'];
-
-  ngOnInit(): void {
-    this.filteredUsers = [...this.users];
-    // TODO: this.userService.getAll().subscribe(data => { this.users = data; this.filteredUsers = data; });
-  }
-
-  applyFilter(): void {
-    const q = this.searchQuery.toLowerCase().trim();
-    this.filteredUsers = q
-      ? this.users.filter(u => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-      : [...this.users];
-  }
-
-  openAdd(): void {
-    this.isEditing = false;
-    this.form = { name: '', email: '', password: '' };
-    this.showModal = true;
-  }
-
-  openEdit(user: User): void {
-    this.isEditing = true;
-    this.selectedUser = user;
-    this.form = { name: user.name, email: user.email, password: '' };
-    this.showModal = true;
-  }
-
-  closeModal(): void {
-    this.showModal = false;
-    this.selectedUser = null;
-  }
-
-  saveUser(): void {
-    if (!this.form.name.trim() || !this.form.email.trim()) return;
-
-    if (this.isEditing && this.selectedUser) {
-      const idx = this.users.findIndex(u => u.id === this.selectedUser!.id);
-      if (idx !== -1) {
-        this.users[idx] = { ...this.users[idx], name: this.form.name, email: this.form.email };
-      }
-    } else {
-      this.users.unshift({
-        id: Date.now(),
-        name: this.form.name,
-        email: this.form.email,
-        avatarColor: this.colors[Math.floor(Math.random() * this.colors.length)]
-      });
-    }
-
-    this.applyFilter();
-    this.closeModal();
-  }
-
-  confirmDelete(user: User): void {
-    this.selectedUser = user;
-    this.showDeleteModal = true;
-  }
-
-  deleteUser(): void {
-    if (this.selectedUser) {
-      this.users = this.users.filter(u => u.id !== this.selectedUser!.id);
-      this.applyFilter();
-    }
-    this.showDeleteModal = false;
-    this.selectedUser = null;
-  }
+  ngOnInit(): void {}
 }

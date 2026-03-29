@@ -1,0 +1,124 @@
+<div class="workspace-wrapper" *ngIf="subject">
+  <!-- PRIMARY HEADER (Consistent with Dashboard) -->
+  <nav class="navbar-mini">
+    <div class="nav-container-mini">
+      <div class="logo-mini" routerLink="/dashboard">
+        <i class="fas fa-graduation-cap"></i> AI Tutor
+      </div>
+      <div class="breadcrumb-mini">
+        <i class="fas fa-chevron-right separator"></i>
+        <span>{{ subject.name }}</span>
+        <i class="fas fa-chevron-right separator"></i>
+        <span class="lesson-active">{{ selectedLesson?.title || 'Đang tải...' }}</span>
+      </div>
+      <div class="nav-tools-mini">
+        <button class="btn-tool" routerLink="/dashboard"><i class="fas fa-times"></i> Đóng</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="split-container">
+    <!-- LEFT PANEL: Textbook & Lessons -->
+    <aside class="textbook-panel">
+      <div class="panel-sidebar">
+        <div class="sidebar-header">
+          <h3>Nội dung bài học</h3>
+          <span class="lesson-count">{{ subject.chapters?.length || 0 }} chương</span>
+        </div>
+        
+        <nav class="lesson-nav">
+          <div *ngFor="let chapter of subject.chapters" class="chapter-item">
+            <div class="chapter-label">{{ chapter.title }}</div>
+            <div class="lesson-group">
+              <button *ngFor="let lesson of chapter.lessons" 
+                      [class.active]="selectedLesson?.id === lesson.id"
+                      (click)="selectLesson(lesson)"
+                      class="lesson-btn">
+                <div class="status-icon"><i class="fas fa-circle"></i></div>
+                <span class="lesson-title-text">{{ lesson.title }}</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <div class="panel-content">
+        <div class="content-body" *ngIf="selectedLesson">
+          <header class="content-header">
+            <div class="content-meta">Lớp {{ subject.grade_level }} · {{ subject.name }}</div>
+            <h1>{{ selectedLesson.title }}</h1>
+          </header>
+          
+          <article class="prose-content" [innerHTML]="selectedLesson.content"></article>
+          
+          <footer class="content-footer">
+            <button class="btn-outline-wide" [routerLink]="['/quiz', subject.id]">
+              <i class="fas fa-clipboard-check"></i> Kiểm tra kiến thức bài này
+            </button>
+          </footer>
+        </div>
+        
+        <div class="loading-state" *ngIf="!selectedLesson">
+          <div class="spinner"></div>
+          <p>Đang tải nội dung bài học...</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT PANEL: AI Tutor Chat -->
+    <main class="ai-panel">
+      <div class="ai-header">
+        <div class="ai-branding">
+          <div class="ai-icon-hex"><i class="fas fa-robot"></i></div>
+          <div class="ai-info">
+            <h4>AI Tutor</h4>
+            <span class="ai-status">Đang trực tuyến • Sẵn sàng hỗ trợ bạn</span>
+          </div>
+        </div>
+        <div class="ai-actions">
+          <button class="btn-icon-tool" title="Xóa lịch sử" (click)="clearChat()"><i class="fas fa-trash-alt"></i></button>
+        </div>
+      </div>
+
+      <div class="chat-viewport" #scrollContainer>
+        <div class="chat-welcome" *ngIf="messages.length === 0">
+          <p>Chào bạn! Tôi là <strong>AI Tutor</strong>. Bạn có thắc mắc gì về bài <strong>{{ selectedLesson?.title || 'đang chọn...' }}</strong> không? Tôi có thể giải thích lý thuyết hoặc hướng dẫn bạn giải bài tập nhé! 😊</p>
+          <div class="quick-prompts">
+            <button class="quick-btn" (click)="newMessage = 'Giải thích ngắn gọn bài này cho mình với'; sendMessage()">💡 Tóm tắt bài</button>
+            <button class="quick-btn" (click)="newMessage = 'Cho mình 1 bài tập ví dụ về bài này'; sendMessage()">✏️ Bài tập ví dụ</button>
+          </div>
+        </div>
+
+        <div *ngFor="let msg of messages" class="message-wrapper" [ngClass]="msg.role">
+          <div class="message-meta" *ngIf="msg.role === 'assistant'">
+            <div class="mini-hex"><i class="fas fa-robot"></i></div>
+            <span>AI Tutor</span>
+          </div>
+          <div class="message-bubble prose-ai" [innerHTML]="msg.safeHtml"></div>
+        </div>
+
+        <div *ngIf="isLoading" class="message-wrapper assistant">
+          <div class="message-meta">
+            <div class="mini-hex"><i class="fas fa-robot"></i></div>
+            <span>AI Tutor đang soạn câu trả lời...</span>
+          </div>
+          <div class="typing-indicator">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-controls">
+        <div class="input-container">
+          <input #messageInput type="text" [(ngModel)]="newMessage" 
+                 (keyup.enter)="sendMessage()" 
+                 placeholder="Hỏi về bài {{ selectedLesson?.title || 'này' }}...">
+          <button class="btn-send-round" (click)="sendMessage()" [disabled]="!newMessage.trim()">
+            <i class="fas fa-paper-plane"></i>
+          </button>
+        </div>
+        <p class="chat-footer">AI Tutor có thể đưa ra câu trả lời chưa chính xác. Hãy kiểm tra lại kiến thức quan trọng.</p>
+      </div>
+    </main>
+  </div>
+</div>

@@ -1,1 +1,217 @@
-<p>dashboard works!</p>
+<!-- ===== ANNOUNCEMENT BAR ===== -->
+<div class="announcement-bar">
+  <span>🎓 AI Tutor — Nền tảng học tập thông minh dành cho học sinh THPT.
+    <a href="#">Bắt đầu lộ trình ngay hôm nay!</a>
+  </span>
+</div>
+
+<!-- ===== PRIMARY NAVBAR ===== -->
+<nav class="navbar">
+  <div class="nav-container">
+    <div class="logo">
+      <i class="fas fa-graduation-cap"></i> AI Tutor
+    </div>
+    <div class="nav-links">
+      <a href="#" class="active">Học tập</a>
+      <a href="#">Khám phá</a>
+      <a href="#">Cộng đồng</a>
+      <a (click)="onQuizSelect()">Quiz</a>
+      <a href="#" class="insider"><i class="fas fa-star"></i> Học cùng AI</a>
+    </div>
+    <div class="nav-tools">
+      <button class="btn-tool" title="Thông báo"><i class="fas fa-bell"></i></button>
+      <div class="points-badge"><i class="fas fa-fire"></i> {{streak}}</div>
+      <div class="user-avatar-small" routerLink="/profile">
+        <img src="https://ui-avatars.com/api/?name={{userName}}&background=5C57D9&color=fff" alt="Avatar">
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== SECONDARY USER BAR ===== -->
+<div class="secondary-nav">
+  <div class="nav-container">
+    <div class="user-brief" routerLink="/profile">
+      <img src="https://ui-avatars.com/api/?name={{userName}}&background=5C57D9&color=fff" alt="Avatar">
+      <div class="user-names">
+        <span class="full-name">{{userName}}</span>
+        <span class="handle">@{{userName | lowercase}}</span>
+      </div>
+    </div>
+    <div class="user-actions">
+      <div class="track-link">
+        <i class="fas fa-map-signs"></i>
+        <span>Hãy chọn lớp và bắt đầu học tập ngay!</span>
+        <i class="fas fa-chevron-right"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN WRAPPER ===== -->
+<div class="exercism-wrapper">
+
+  <!-- Welcome Hero -->
+  <section class="welcome-banner">
+    <div class="welcome-icon"><i class="fas fa-robot"></i></div>
+    <div class="welcome-text">
+      <h1>Chào mừng trở lại, {{userName}}!</h1>
+      <p>Luyện tập các bài tập và nhận hướng dẫn từ AI để thành thạo các môn học. <strong>AI Tutor</strong> là nền tảng học tập chính thống dành riêng cho học sinh THPT Việt Nam.</p>
+    </div>
+  </section>
+
+  <!-- ===== QUICK-START CARDS ===== -->
+  <section class="quick-start-section">
+    <h2>Bắt đầu từ đâu đây...</h2>
+    <div class="quick-start-grid">
+      <div class="quick-card" (click)="selectGrade(10)">
+        <div class="card-icon"><span class="qi blue"><i class="fas fa-book-open"></i></span></div>
+        <h3>Tiếp tục học tập theo lộ trình của bạn</h3>
+      </div>
+      <div class="quick-card" (click)="onSubjectSelect({})">
+        <div class="card-icon"><span class="qi purple"><i class="fas fa-robot"></i></span></div>
+        <h3>Học cùng AI – Hỏi đáp theo sách giáo khoa</h3>
+      </div>
+      <div class="quick-card" (click)="onQuizSelect()">
+        <div class="card-icon"><span class="qi orange"><i class="fas fa-clipboard-check"></i></span></div>
+        <h3>Quiz kiến thức từ sách giáo khoa</h3>
+      </div>
+      <div class="quick-card">
+        <div class="card-icon"><span class="qi green"><i class="fas fa-users"></i></span></div>
+        <h3>Tham gia cộng đồng học sinh toàn quốc</h3>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TRACKS BROWSER (SUBJECTS) ===== -->
+  <section class="tracks-section">
+    <div class="tracks-header">
+      <div class="tracks-title-group">
+        <h2>Môn học</h2>
+        <span class="tracks-count">{{filteredSubjects.length}} môn học</span>
+      </div>
+      <!-- Grade Filter Tabs -->
+      <div class="grade-tabs">
+        <button class="grade-tab" [class.active]="selectedGrade === 10" (click)="selectGrade(10)">
+          <i class="fas fa-layer-group"></i> Lớp 10
+        </button>
+        <button class="grade-tab" [class.active]="selectedGrade === 11" (click)="selectGrade(11)">
+          <i class="fas fa-layer-group"></i> Lớp 11
+        </button>
+        <button class="grade-tab" [class.active]="selectedGrade === 12" (click)="selectGrade(12)">
+          <i class="fas fa-layer-group"></i> Lớp 12
+        </button>
+      </div>
+    </div>
+
+    <!-- Subject Cards Grid -->
+    <div class="tracks-grid" *ngIf="filteredSubjects.length > 0; else emptyTracks">
+      <div class="track-item" *ngFor="let subject of filteredSubjects" (click)="onSubjectSelect(subject)">
+        <div class="track-hex-icon" [style.background]="getIconBg(subject.name)">
+          <i [class]="getIcon(subject.name)"></i>
+        </div>
+        <div class="track-info">
+          <h3>{{subject.name}}</h3>
+          <p class="track-meta">Lớp {{subject.grade_level}} · Chương trình THPT</p>
+          <div class="track-progress">
+            <div class="track-progress-bar" [style.width]="(getOverallProgress()) + '%'"></div>
+          </div>
+          <span class="track-exercises">{{getOverallProgress()}}% hoàn thành</span>
+        </div>
+        <button class="track-btn">Học ngay <i class="fas fa-arrow-right"></i></button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <ng-template #emptyTracks>
+      <div class="empty-tracks">
+        <div class="empty-icon"><i class="fas fa-book"></i></div>
+        <h3>Chưa có môn học cho lớp {{selectedGrade}}</h3>
+        <p>Dữ liệu đang được cập nhật. Vui lòng thử lại sau hoặc chọn lớp khác.</p>
+        <!-- Fallback manual cards for demo -->
+        <div class="tracks-grid demo-grid">
+          <div class="track-item" *ngFor="let s of demoSubjects" (click)="onSubjectSelect(s)">
+            <div class="track-hex-icon" [style.background]="getIconBg(s.name)">
+              <i [class]="getIcon(s.name)"></i>
+            </div>
+            <div class="track-info">
+              <h3>{{s.name}}</h3>
+              <p class="track-meta">Lớp {{selectedGrade}} · Chương trình THPT</p>
+              <div class="track-progress">
+                <div class="track-progress-bar" [style.width]="s.progress + '%'"></div>
+              </div>
+              <span class="track-exercises">{{s.progress}}% hoàn thành</span>
+            </div>
+            <button class="track-btn">Học ngay <i class="fas fa-arrow-right"></i></button>
+          </div>
+        </div>
+      </div>
+    </ng-template>
+  </section>
+
+  <!-- ===== MAIN CONTENT GRID (Community + Sidebar) ===== -->
+  <div class="dashboard-main-grid">
+    <!-- Left: Community Posts -->
+    <div class="left-col">
+      <section class="section-container">
+        <h2>Thông báo & Cộng đồng</h2>
+        <div class="community-posts">
+          <div class="post-card">
+            <div class="post-thumb blue-thumb"><i class="fas fa-bullhorn"></i></div>
+            <div class="post-info">
+              <h4>Kỳ thi THPT Quốc Gia 2025 — Lịch thi và đề cương ôn tập</h4>
+              <p>AI Tutor · 2 ngày trước</p>
+            </div>
+          </div>
+          <div class="post-card">
+            <div class="post-thumb purple-thumb"><i class="fas fa-star"></i></div>
+            <div class="post-info">
+              <h4>Tính năng mới: Quiz theo từng chương sách giáo khoa!</h4>
+              <p>AI Tutor · 1 tuần trước</p>
+            </div>
+          </div>
+          <div class="post-card">
+            <div class="post-thumb green-thumb"><i class="fas fa-users"></i></div>
+            <div class="post-info">
+              <h4>Tham gia nhóm học tập với học sinh cùng lớp trên toàn quốc</h4>
+              <p>Cộng đồng · 2 tuần trước</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right: Sidebar -->
+    <aside class="right-col">
+      <!-- Progress card -->
+      <div class="track-card">
+        <div class="progress-ring-wrapper">
+          <svg class="progress-ring" width="80" height="80">
+            <circle class="ring-bg" cx="40" cy="40" r="34" />
+            <circle class="ring-fill" cx="40" cy="40" r="34"
+              [style.stroke-dashoffset]="213 - (213 * getOverallProgress() / 100)"
+              stroke-dasharray="213" />
+          </svg>
+          <span class="ring-label">{{getOverallProgress()}}%</span>
+        </div>
+        <h3>Tiến độ học tập của bạn</h3>
+        <p>Hãy chọn môn học và bắt đầu hành trình chinh phục kiến thức THPT!</p>
+        <button class="btn-primary-wide" (click)="selectGrade(selectedGrade)">
+          Duyệt qua {{filteredSubjects.length > 0 ? filteredSubjects.length : 6}} môn học
+        </button>
+      </div>
+
+      <!-- AI Chat card -->
+      <div class="mentor-card">
+        <div class="mentor-icon"><i class="fas fa-robot"></i></div>
+        <h3>Học cùng AI Tutor</h3>
+        <p>Đặt câu hỏi về bài học, nhận giải thích chi tiết và luyện tập bài tập từ sách giáo khoa với AI thông minh.</p>
+        <div class="card-footer-btns">
+          <button class="btn-text" (click)="onSubjectSelect({})">Bắt đầu hỏi AI</button>
+          <button class="btn-outline" (click)="onQuizSelect()">Làm Quiz ngay</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+</div>

@@ -1,0 +1,137 @@
+/* ==========================================
+   AI TUTOR USER PROFILE — Exercism Style
+   ========================================== */
+
+:host {
+  /* Global Design Tokens */
+  --ex-navy:         #1B1E32;
+  --ex-purple:       #5C57D9;
+  --ex-purple-light: #ebe9ff;
+  --ex-bg:           #F0F3F8;
+  --ex-card:         #FFFFFF;
+  --ex-muted:        #5C677D;
+  --ex-border:       #D8E1EB;
+  --ex-gold:         #f7c948;
+}
+
+.profile-wrapper {
+  background: var(--ex-bg);
+  min-height: 100vh;
+  color: var(--ex-navy);
+}
+
+/* ===== NAVBAR (Consistent with Global) ===== */
+.navbar {
+  background: white;
+  border-bottom: 2px solid var(--ex-purple);
+  height: 64px;
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+.nav-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.logo { font-weight: 800; font-size: 1.4rem; color: var(--ex-navy); cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.logo i { color: var(--ex-purple); }
+.nav-links { display: flex; gap: 24px; }
+.nav-links a { text-decoration: none; color: var(--ex-muted); font-weight: 700; font-size: 0.95rem; transition: color 0.2s; cursor: pointer; }
+.nav-links a:hover { color: var(--ex-purple); }
+.nav-tools { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+.points-badge { background: #fee2e2; color: #ef4444; padding: 6px 12px; border-radius: 20px; font-weight: 800; font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+.user-avatar-small { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; border: 2.5px solid #D8E1EB; cursor: pointer; }
+.user-avatar-small.active { border-color: var(--ex-purple); }
+.user-avatar-small img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ===== PROFILE HEADER ===== */
+.profile-header {
+  background: white;
+  padding: 60px 0;
+  border-bottom: 2.5px solid var(--ex-border);
+}
+.container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+.header-main { display: flex; gap: 40px; margin-bottom: 40px; }
+.user-avatar-large { position: relative; }
+.user-avatar-large img { width: 160px; height: 160px; border-radius: 30px; border: 5px solid white; box-shadow: 0 10px 25px rgba(27,30,50,0.1); }
+.streak-badge-large { position: absolute; bottom: -10px; right: -10px; background: #ef4444; color: white; padding: 8px 16px; border-radius: 12px; font-weight: 800; box-shadow: 0 4px 10px rgba(239,68,68,0.3); border: 4px solid white; }
+
+.user-info-large h1 { font-size: 2.8rem; font-weight: 800; margin: 0; line-height: 1.1; }
+.name-row { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.user-badge { background: var(--ex-purple-light); color: var(--ex-purple); padding: 4px 12px; border-radius: 8px; font-weight: 800; font-size: 0.75rem; text-transform: uppercase; }
+.user-meta { color: var(--ex-muted); font-size: 0.95rem; font-weight: 600; margin-bottom: 20px; }
+.user-bio { font-size: 1.05rem; line-height: 1.6; color: #475569; max-width: 650px; margin-bottom: 30px; font-weight: 500; }
+
+.profile-actions { display: flex; gap: 12px; }
+.btn-edit-profile { background: var(--ex-navy); color: white; border: none; padding: 12px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: opacity 0.2s; }
+.btn-share-profile { background: white; border: 2px solid var(--ex-border); color: var(--ex-navy); padding: 12px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+.btn-share-profile:hover { background: #f8fafc; }
+
+/* Stats Grid */
+.header-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.stat-card { background: #fdfdfd; border: 1.5px solid var(--ex-border); padding: 20px; border-radius: 16px; text-align: center; }
+.stat-value { font-size: 1.8rem; font-weight: 800; color: var(--ex-navy); }
+.stat-label { font-size: 0.8rem; font-weight: 700; color: var(--ex-muted); text-transform: uppercase; margin-top: 4px; }
+
+/* ===== MAIN CONTENT ===== */
+.profile-main { padding: 40px 0 80px; }
+.main-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 32px; }
+
+.section-card { background: white; border-radius: 20px; border: 1.5px solid var(--ex-border); padding: 32px; box-shadow: 0 4px 12px rgba(27,30,50,0.04); margin-bottom: 32px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.section-header h2 { font-size: 1.3rem; font-weight: 800; margin: 0; }
+.view-all { font-size: 0.85rem; font-weight: 800; color: var(--ex-purple); text-decoration: none; }
+
+/* Tracks List */
+.track-mini-card { display: flex; align-items: center; gap: 20px; padding: 20px; border: 1.5px solid #F1F5F9; border-radius: 16px; margin-bottom: 16px; transition: transform 0.2s; }
+.track-mini-card:hover { transform: translateY(-3px); border-color: var(--ex-purple); }
+.track-icon-hex { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.4rem; }
+.track-details { flex: 1; }
+.track-details h4 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 800; }
+.mini-progress { height: 6px; background: #F1F5F9; border-radius: 3px; overflow: hidden; width: 100%; margin-bottom: 6px; }
+.mini-progress .bar { height: 100%; background: var(--ex-purple); border-radius: 3px; }
+.progress-txt { font-size: 0.75rem; font-weight: 700; color: var(--ex-muted); }
+.btn-resume { background: var(--ex-purple-light); color: var(--ex-purple); border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+
+/* Badges Grid */
+.badges-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.badge-item { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.badge-item i { width: 56px; height: 56px; border-radius: 50%; background: #fffcf0; color: #f7c948; border: 2px solid #fdecaf; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.badge-item span { font-size: 0.8rem; font-weight: 700; }
+.badge-item.locked i { background: #f1f5f9; color: #cbd5e1; border-color: #cbd5e1; }
+
+/* Activity Timeline */
+.activity-timeline { display: flex; flex-direction: column; gap: 24px; }
+.activity-item { display: flex; gap: 16px; align-items: center; }
+.activity-icon-cir { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+.activity-icon-cir.lesson { background: #e0f2fe; color: #0ea5e9; }
+.activity-icon-cir.quiz { background: #fef3c7; color: #f59e0b; }
+.activity-icon-cir.achievement { background: #fee2e2; color: #ef4444; }
+.activity-info p { margin: 0; font-size: 0.95rem; line-height: 1.4; color: #475569; }
+.activity-info strong { color: var(--ex-navy); }
+.activity-date { font-size: 0.75rem; color: var(--ex-muted); font-weight: 600; }
+
+/* RESPONSIVE */
+@media (max-width: 1000px) {
+  .header-main { flex-direction: column; align-items: center; text-align: center; }
+  .user-bio { margin: 0 auto 30px; }
+  .profile-actions { justify-content: center; }
+  .main-grid { grid-template-columns: 1fr; }
+  .header-stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 600px) {
+  .nav-links { display: none; }
+  .user-avatar-large img { width: 120px; height: 120px; }
+  .user-info-large h1 { font-size: 2rem; }
+  .header-stats-grid { grid-template-columns: 1fr; }
+  .badges-grid { grid-template-columns: repeat(2, 1fr); }
+}
