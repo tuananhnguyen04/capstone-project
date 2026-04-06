@@ -1,4 +1,3 @@
-version: "3.8"
 
 services:
   db:
@@ -50,7 +49,6 @@ services:
     volumes:
       - ./backend:/app
       - static_volume:/app/staticfiles
-      - media_volume:/app/media
     depends_on:
       db:
         condition: service_healthy
@@ -69,6 +67,24 @@ services:
       - /app/node_modules
     depends_on:
       - backend
+
+  ai_service:
+    build:
+      context: ./ai_service
+      dockerfile: Dockerfile
+    container_name: edututor_ai
+    # Chạy python main.py
+    command: python main.py
+    environment:
+      - PORT=8001
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials.json
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./ai_service:/app
+    depends_on:
+      - backend
+      - redis
 
 volumes:
   mysql_data:

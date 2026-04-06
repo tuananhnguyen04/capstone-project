@@ -1,5 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SubjectService, Subject } from '../core/services/subject.service';
 import { AuthService } from '../core/services/auth.service';
@@ -16,29 +16,22 @@ export class Dashboard implements OnInit {
   subjects: Subject[] = [];
   filteredSubjects: Subject[] = [];
   userName: string = 'Người học';
-  selectedGrade: number = 12;
+  selectedGrade: number | null = null;
 
-  streak: number = 5;
-  totalPoints: number = 1250;
+  streak: number = 0;
+  totalPoints: number = 0;
 
-  stats = { easy: 12, medium: 7, hard: 3, total: 45 };
-
-  // Fallback demo subjects when backend has no data
-  demoSubjects = [
-    { name: 'Toán học',  progress: 72 },
-    { name: 'Vật lý',    progress: 55 },
-    { name: 'Hóa học',   progress: 40 },
-    { name: 'Sinh học',  progress: 30 },
-    { name: 'Lịch sử',   progress: 60 },
-    { name: 'Địa lý',    progress: 45 },
-  ];
+  stats = { easy: 0, medium: 0, hard: 0, total: 0 };
 
   private subjectService = inject(SubjectService);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private platformId = inject(PLATFORM_ID);
 
   ngOnInit(): void {
-    this.userName = localStorage.getItem('user_name') || 'Người học';
+    if (isPlatformBrowser(this.platformId)) {
+      this.userName = localStorage.getItem('user_name') || 'Người học';
+    }
     this.loadSubjects();
   }
 
@@ -46,36 +39,45 @@ export class Dashboard implements OnInit {
     this.subjectService.getSubjects().subscribe({
       next: (data) => {
         this.subjects = data;
+        // Bỏ qua thuật toán tìm lớp mặc định, thay vào đó hiển thị toàn bộ (null)
         this.filterByGrade(this.selectedGrade);
       },
       error: (err) => {
         console.error('Lỗi tải môn học:', err);
-        // Stay on empty state — demo cards will show
       }
     });
   }
 
-  selectGrade(grade: number): void {
-    this.selectedGrade = grade;
-    this.filterByGrade(grade);
+  selectGrade(grade: number | null): void {
+    // Toggle: nếu bấm lại lớp đang chọn thì bỏ lọc (hiển thị tất cả)
+    if (grade !== null && this.selectedGrade === grade) {
+      this.selectedGrade = null;
+    } else {
+      this.selectedGrade = grade;
+    }
+    this.filterByGrade(this.selectedGrade);
   }
 
-  filterByGrade(grade: number): void {
-    this.filteredSubjects = this.subjects.filter(s => s.grade_level === grade);
+  filterByGrade(grade: number | null): void {
+    if (grade === null) {
+      this.filteredSubjects = [...this.subjects];
+    } else {
+      this.filteredSubjects = this.subjects.filter(s => s.grade_level === grade);
+    }
   }
 
   onSubjectSelect(subject: any): void {
-    if (subject.id) {
+    if (subject && subject.id) {
       this.router.navigate(['/chat', subject.id]);
-    } else {
-      // Fallback for demo subjects
-      this.router.navigate(['/chat', 1]);
     }
   }
 
   onQuizSelect(subject?: any): void {
-    const id = subject?.id || (this.subjects.length > 0 ? this.subjects[0].id : 1);
-    this.router.navigate(['/quiz', id]);
+    if (subject && subject.id) {
+      this.router.navigate(['/quiz', subject.id]);
+    } else if (this.subjects.length > 0) {
+      this.router.navigate(['/quiz', this.subjects[0].id]);
+    }
   }
 
   logout(): void {
@@ -91,7 +93,7 @@ export class Dashboard implements OnInit {
       'Sinh học': 'fas fa-dna',
       'Lịch sử':  'fas fa-landmark',
       'Địa lý':   'fas fa-globe-asia',
-      'Công dân': 'fas fa-balance-scale',
+      'Giáo dục công dân': 'fas fa-balance-scale',
       'Tin học':  'fas fa-laptop-code',
     };
     return icons[subjectName] || 'fas fa-graduation-cap';
@@ -105,14 +107,15 @@ export class Dashboard implements OnInit {
       'Sinh học': 'linear-gradient(135deg, #06b6d4, #22d3ee)',
       'Lịch sử':  'linear-gradient(135deg, #f59e0b, #fbbf24)',
       'Địa lý':   'linear-gradient(135deg, #8b5cf6, #a78bfa)',
-      'Công dân': 'linear-gradient(135deg, #ec4899, #f472b6)',
+      'Giáo dục công dân': 'linear-gradient(135deg, #ec4899, #f472b6)',
       'Tin học':  'linear-gradient(135deg, #6366f1, #818cf8)',
     };
     return colors[subjectName] || 'linear-gradient(135deg, #5C57D9, #7c3aed)';
   }
 
   getOverallProgress(): number {
-    const done = this.stats.easy + this.stats.medium + this.stats.hard;
+    if (!this.stats || this.stats.total === 0) return 0;
+    const done = (this.stats.easy || 0) + (this.stats.medium || 0) + (this.stats.hard || 0);
     return Math.round((done / this.stats.total) * 100);
   }
 }

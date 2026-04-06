@@ -34,22 +34,28 @@ from agent import create_agent
 # ─────────────────────────────────────────────────
 # Khởi tạo Agent một lần duy nhất khi app start
 # ─────────────────────────────────────────────────
-agent_executor = None  # Sẽ được gán trong lifespan
+# ─────────────────────────────────────────────────
+# Khởi tạo LLM một lần duy nhất khi app start
+# ─────────────────────────────────────────────────
+_agent_cache: dict = {}  # Cache agent theo môn học để tránh khởi tạo lại
+_llm_ready = False
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
     Lifespan event: chạy code khi app bắt đầu và khi tắt.
-    Đây là nơi khởi tạo agent để tránh phải khởi tạo lại mỗi request.
+    Khởi tạo agent mặc định để kiểm tra kết nối Vertex AI.
     """
-    global agent_executor
+    global _llm_ready
     print("[AI Service] Initializing AI Agent with Vertex AI...")
     try:
-        agent_executor = create_agent()
+        # Tạo agent mặc định để warm up kết nối
+        _agent_cache[""] = create_agent("")
+        _llm_ready = True
         print("[AI Service] AI Agent is ready!")
     except Exception as e:
         print(f"[AI Service] Error initializing Agent: {e}")
-        # App vẫn start nhưng chat sẽ báo lỗi — tốt hơn là crash hoàn toàn
+        _llm_ready = False
     yield
     print("[AI Service] Stopping AI Service...")
 
@@ -91,9 +97,9 @@ AI_SERVICE_KEY = os.environ.get("AI_SERVICE_KEY", "dev-ai-key-change-in-producti
 async def api_key_middleware(request: Request, call_next):
     """
     Kiểm tra X-AI-Service-Key header cho tất cả route /api/.
-    /health endpoint được bỏ qua để Angular có thể ping trạng thái.
+    Bỏ qua request OPTIONS (CORS preflight) để tránh từ chối request từ trình duyệt.
     """
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") and request.method != "OPTIONS":
         key = request.headers.get("X-AI-Service-Key", "")
         if key != AI_SERVICE_KEY:
             return JSONResponse(
@@ -114,6 +120,7 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, description="Câu hỏi của học sinh")
     student_id: int = Field(default=0, description="ID học sinh để personalize")
     subject: str = Field(default="", description="Môn học context (Toán, Lý, Hóa...)")
+    image_data: str = Field(default="", description="Base64 image upload")
     chat_history: list[ChatMessage] = Field(
         default=[],
         description="Lịch sử hội thoại (tối đa 10 tin nhắn gần nhất)"
@@ -134,8 +141,8 @@ async def health_check():
     """Kiểm tra AI Service có đang chạy không — Angular có thể ping endpoint này."""
     return HealthResponse(
         status="ok",
-        agent_ready=agent_executor is not None,
-        model=os.environ.get("VERTEX_MODEL_ID", "gemini-1.0-pro")
+        agent_ready=_llm_ready,
+        model=os.environ.get("VERTEX_MODEL_ID", "gemini-2.0-flash")
     )
 
 
@@ -151,11 +158,18 @@ async def chat(request: ChatRequest):
     Bước 5: Gemini tổng hợp câu trả lời cuối cùng
     Bước 6: Stream từng token về Angular
     """
-    if agent_executor is None:
+    if not _llm_ready:
         raise HTTPException(
             status_code=503,
             detail="AI Agent chưa sẵn sàng. Vui lòng thử lại sau vài giây."
         )
+
+    # Lấy hoặc tạo agent phù hợp với môn học (cache để tái sử dụng)
+    subject_key = request.subject.lower().strip() if request.subject else ""
+    if subject_key not in _agent_cache:
+        print(f"[AI Service] Creating agent for subject: '{request.subject}'")
+        _agent_cache[subject_key] = create_agent(request.subject)
+    agent_executor = _agent_cache[subject_key]
 
     # Chuyển đổi lịch sử chat từ Pydantic sang LangChain Messages
     lc_history = []
@@ -172,7 +186,7 @@ async def chat(request: ChatRequest):
 
     # Trả về StreamingResponse để Angular nhận từng token một
     return StreamingResponse(
-        _stream_agent_response(enriched_input, lc_history, request.student_id),
+        _stream_agent_response(agent_executor, enriched_input, lc_history, request.student_id, request.image_data),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -182,9 +196,11 @@ async def chat(request: ChatRequest):
 
 
 async def _stream_agent_response(
+    agent_executor,
     user_input: str,
     chat_history: list,
-    student_id: int
+    student_id: int,
+    image_data: str = ""
 ) -> AsyncIterator[str]:
     """
     Generator async: yield từng chunk dữ liệu về client theo chuẩn SSE.
@@ -196,7 +212,19 @@ async def _stream_agent_response(
         return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
     # Build messages list for LangGraph
-    messages = list(chat_history) + [HMsg(content=user_input)]
+    # Handle multimodal image if exists
+    final_content = [{"type": "text", "text": user_input}]
+    if image_data:
+        # Prepend appropriate mime type if only base64 string is sent
+        if not image_data.startswith("data:"):
+            # assuming jpeg if no mime is passed
+            image_data = f"data:image/jpeg;base64,{image_data}"
+        final_content.append({
+            "type": "image_url",
+            "image_url": {"url": image_data}
+        })
+
+    messages = list(chat_history) + [HMsg(content=final_content)]
 
     try:
         async for event in agent_executor.astream_events(

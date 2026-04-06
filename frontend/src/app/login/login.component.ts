@@ -45,7 +45,7 @@ export class LoginComponent implements OnInit {
           this.isLoading = false;
           // Lưu token và role vào localStorage
           if (response.access_token && response.user && response.user.role) {
-            this.authService.saveUserData(response.access_token, response.user.role);
+            this.authService.saveUserData(response.access_token, response.user.role, response.user.id);
           }
           
           // Chuyển hướng theo role

@@ -5,56 +5,78 @@ tools.py — Định nghĩa các "Kỹ năng" (Skills/Tools) mà AI Agent có th
          AI sẽ trực tiếp sinh câu hỏi thay vì gọi qua HTTP endpoint của chính mình.
 """
 
+import os
 import httpx
 from langchain_core.tools import tool
+from google.cloud import discoveryengine
 
-# URL nội bộ của Django Backend
-DJANGO_BACKEND_URL = "http://localhost:8000"
+# URL nội bộ của Django Backend — đối với dev local dùng localhost
+DJANGO_BACKEND_URL = os.environ.get("DJANGO_BACKEND_URL", "http://localhost:8000")
 
 
 # ─────────────────────────────────────────────────
-# Tool 1: Lấy nội dung bài học từ Django Backend
+# Tool 1: Lấy nội dung từ Vertex AI Search / Agent Builder
 # ─────────────────────────────────────────────────
 @tool
-async def get_lesson_content(topic: str) -> str:
+def search_agent_builder(query: str) -> str:
     """
-    Lấy nội dung bài học và tài liệu từ Sách Giáo Khoa dựa theo chủ đề.
-    Dùng tool này khi học sinh hỏi về một bài học, khái niệm, hoặc
-    nội dung cụ thể trong chương trình học.
+    Tìm kiếm câu trả lời / tư liệu cho bài học từ Sách giáo khoa 
+    trong kho lưu trữ Agent Builder (Vertex AI Search).
+    Dùng công cụ này khi học sinh hỏi điều gì đó về kiến thức môn học
+    hoặc cần lấy nội dung bài học.
 
     Args:
-        topic: Chủ đề hoặc tên bài học cần tìm kiếm (ví dụ: "đệ quy",
-               "định lý Py-ta-go", "phản ứng oxi hóa khử")
-
+        query: Chủ đề hoặc câu hỏi tìm kiếm (ví dụ: "cách giải đạo hàm hàm số mũ").
+        
     Returns:
-        Nội dung bài học dạng text, hoặc thông báo lỗi nếu không tìm thấy.
+        Nội dung trích xuất từ sách giáo khoa trong kho tri thức Vertex AI.
     """
+    project_id = os.environ.get("GCP_PROJECT_ID")
+    location = os.environ.get("AGENT_BUILDER_LOCATION", "global")
+    data_store_id = os.environ.get("DATA_STORE_ID")
+    
+    if not all([project_id, location, data_store_id]):
+         return "Lỗi cấu hình Agent Builder ID. Vui lòng thử trả lời theo hiểu biết chung."
+
+    client = discoveryengine.SearchServiceClient()
+    serving_config = client.serving_config_path(
+        project=project_id,
+        location=location,
+        data_store=data_store_id,
+        serving_config="default_config"
+    )
+
+    request = discoveryengine.SearchRequest(
+        serving_config=serving_config,
+        query=query,
+        page_size=3
+    )
+    
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(
-                f"{DJANGO_BACKEND_URL}/api/curriculum/search",
-                params={"q": topic}
-            )
-            response.raise_for_status()
-            data = response.json()
+        response = client.search(request)
+        results = response.results
+        
+        if not results:
+            return f"Không tìm thấy tài liệu cụ thể nào cho '{query}' trong kho sách này. Hãy trả lời dựa trên kiến thức chuyên môn chuẩn chương trình THPT Việt Nam."
+            
+        content_parts = []
+        for result in results:
+            content = result.document.derived_struct_data.get("extractive_answers", [])
+            snippets = [ans.get("content", "") for ans in content]
+            if snippets:
+                content_parts.extend(snippets)
+                
+        if not content_parts:
+            return f"Tài liệu cho '{query}' có tồn tại nhưng kết quả trích xuất rỗng. Hãy trả lời dựa trên kiến thức chuyên môn của bạn."
 
-            lessons = data.get("results", [])
-            if not lessons:
-                return f"Không tìm thấy bài học nào liên quan đến chủ đề '{topic}' trong hệ thống."
+        return "\n\n---\n\n".join(content_parts)
+    except Exception as exc:
+        # Log chi tiết lỗi để debug, nhưng không hiển thị ra frontend
+        import traceback
+        print(f"[search_agent_builder] ERROR: {type(exc).__name__}: {exc}")
+        # Fallback mượt mà: AI tự trả lời từ kiến thức gốc
+        return f"Kho sách tham chiếu hiện không khả dụng cho '{query}'. Hãy trả lời câu hỏi này dựa trên kiến thức chuyên môn chuẩn chương trình THPT Việt Nam của bạn một cách đầy đủ và chính xác nhất."
 
-            content_parts = []
-            for lesson in lessons[:3]:
-                content_parts.append(
-                    f"### [{lesson.get('subject', '')}] {lesson.get('title', '')}\n"
-                    f"{lesson.get('content', '')}"
-                )
-
-            return "\n\n---\n\n".join(content_parts)
-
-    except httpx.RequestError as exc:
-        return f"Lỗi kết nối đến Backend: {exc}. Hãy trả lời dựa trên kiến thức chung."
-    except httpx.HTTPStatusError as exc:
-        return f"Backend trả về lỗi {exc.response.status_code}. Hãy thử lại sau."
 
 
 # ─────────────────────────────────────────────────
@@ -136,4 +158,4 @@ def generate_quick_quiz(topic: str, num_questions: int = 3) -> str:
 
 
 # Danh sách tất cả tools để import vào agent.py
-ALL_TOOLS = [get_lesson_content, check_student_progress, generate_quick_quiz]
+ALL_TOOLS = [search_agent_builder, check_student_progress, generate_quick_quiz]

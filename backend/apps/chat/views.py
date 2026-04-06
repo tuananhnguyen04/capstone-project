@@ -1,8 +1,10 @@
 from rest_framework import generics, permissions, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from django.db import IntegrityError
 from .models import Message
 from .serializers import MessageSerializer
+from apps.subjects.models import Subject
 
 
 class ChatHistoryView(generics.ListAPIView):
@@ -44,18 +46,28 @@ class SaveChatPairView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Lưu cả hai tin nhắn trong một lần gọi API
-        Message.objects.create(
-            user=request.user,
-            subject_id=subject_id,
-            role='user',
-            content=user_message
-        )
-        Message.objects.create(
-            user=request.user,
-            subject_id=subject_id,
-            role='assistant',
-            content=ai_response
-        )
+        # Validate subject tồn tại
+        subject_obj = None
+        if subject_id:
+            try:
+                subject_obj = Subject.objects.get(pk=subject_id)
+            except Subject.DoesNotExist:
+                pass  # Vẫn lưu message mà không có subject
+
+        try:
+            Message.objects.create(
+                user=request.user,
+                subject=subject_obj,
+                role='user',
+                content=user_message
+            )
+            Message.objects.create(
+                user=request.user,
+                subject=subject_obj,
+                role='assistant',
+                content=ai_response
+            )
+        except IntegrityError as e:
+            return Response({"error": f"Lỗi lưu dữ liệu: {e}"}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({"status": "saved"}, status=status.HTTP_201_CREATED)

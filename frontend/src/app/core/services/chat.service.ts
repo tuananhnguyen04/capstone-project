@@ -1,6 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject, PLATFORM_ID } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { isPlatformBrowser } from '@angular/common';
 import { Observable } from 'rxjs';
+import { getBackendUrl, getAiServiceUrl } from '../utils/api-base.util';
 
 export interface ChatMessage {
   id?: number;
@@ -14,29 +16,42 @@ export interface ChatMessage {
   providedIn: 'root'
 })
 export class ChatService {
-  private apiUrl = 'http://localhost:8001/api/v1/chat';
+  private platformId = inject(PLATFORM_ID);
   private aiServiceKey = 'dev-ai-key-edututor-2024';
-  private djangoUrl = 'http://localhost:8000/api/chat';
+
+  private get aiUrl(): string {
+    return `${getAiServiceUrl(this.platformId)}/api/v1/chat`;
+  }
+
+  private get djangoUrl(): string {
+    return `${getBackendUrl(this.platformId)}/api/chat`;
+  }
 
   constructor(private http: HttpClient) {}
 
   /**
    * Real-time streaming using Fetch API (SSE compatible)
+   * [NOTE] fetch() chỉ chạy trên trình duyệt nên URL của nó luôn là localhost
    */
-  getChatStream(message: string, studentId: number, subject: string, chatHistory: any[]): Observable<any> {
+  getChatStream(message: string, studentId: number, subject: string, chatHistory: any[], imageData?: string): Observable<any> {
     return new Observable(observer => {
-      const body = {
+      const body: any = {
         message,
         student_id: studentId,
         subject,
         chat_history: chatHistory.map(m => ({ role: m.role, content: m.content }))
       };
+      
+      if (imageData) {
+         body.image_data = imageData;
+      }
 
-      fetch(this.apiUrl, {
+      // fetch() chạy ở browser, nên dùng localhost trực tiếp
+      fetch('http://localhost:8001/api/v1/chat', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'X-AI-Service-Key': this.aiServiceKey // [FIX #2] Security Header
+          'X-AI-Service-Key': this.aiServiceKey
         },
         body: JSON.stringify(body)
       }).then(async response => {
@@ -81,7 +96,7 @@ export class ChatService {
   }
 
   /**
-   * [FIX #1] Persist message pair to Django
+   * Persist message pair to Django
    */
   saveChatPair(subjectId: number, userMsg: string, aiMsg: string): Observable<any> {
     return this.http.post(`${this.djangoUrl}/save/`, {

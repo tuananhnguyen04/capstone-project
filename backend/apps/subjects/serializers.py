@@ -1,7 +1,14 @@
 from rest_framework import serializers
-from .models import Subject
+from .models import Subject, SubjectDocument
 from apps.curriculum.models import Chapter, Lesson
 
+# --- NEW: Serializers for Chapters/Lessons within a Document (PDF) ---
+class SubjectDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SubjectDocument
+        fields = ['id', 'title', 'content', 'pdf_file', 'uploaded_at']
+
+# --- EXISTING: Serializers for text-based Curriculum ---
 class LessonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Lesson
@@ -15,6 +22,7 @@ class ChapterSerializer(serializers.ModelSerializer):
 
 class SubjectSerializer(serializers.ModelSerializer):
     chapters = ChapterSerializer(many=True, read_only=True)
+    documents = SubjectDocumentSerializer(many=True, read_only=True)
     class Meta:
         model = Subject
-        fields = ['id', 'name', 'description', 'icon_url', 'chapters']
+        fields = ['id', 'name', 'grade_level', 'description', 'icon_url', 'chapters', 'documents']

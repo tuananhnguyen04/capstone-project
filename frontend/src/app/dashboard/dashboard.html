@@ -88,7 +88,7 @@
     <div class="tracks-header">
       <div class="tracks-title-group">
         <h2>Môn học</h2>
-        <span class="tracks-count">{{filteredSubjects.length}} môn học</span>
+        <span class="tracks-count" *ngIf="filteredSubjects.length > 0">{{filteredSubjects.length}} môn học</span>
       </div>
       <!-- Grade Filter Tabs -->
       <div class="grade-tabs">
@@ -105,7 +105,7 @@
     </div>
 
     <!-- Subject Cards Grid -->
-    <div class="tracks-grid" *ngIf="filteredSubjects.length > 0; else emptyTracks">
+    <div class="tracks-grid">
       <div class="track-item" *ngFor="let subject of filteredSubjects" (click)="onSubjectSelect(subject)">
         <div class="track-hex-icon" [style.background]="getIconBg(subject.name)">
           <i [class]="getIcon(subject.name)"></i>
@@ -121,32 +121,6 @@
         <button class="track-btn">Học ngay <i class="fas fa-arrow-right"></i></button>
       </div>
     </div>
-
-    <!-- Empty State -->
-    <ng-template #emptyTracks>
-      <div class="empty-tracks">
-        <div class="empty-icon"><i class="fas fa-book"></i></div>
-        <h3>Chưa có môn học cho lớp {{selectedGrade}}</h3>
-        <p>Dữ liệu đang được cập nhật. Vui lòng thử lại sau hoặc chọn lớp khác.</p>
-        <!-- Fallback manual cards for demo -->
-        <div class="tracks-grid demo-grid">
-          <div class="track-item" *ngFor="let s of demoSubjects" (click)="onSubjectSelect(s)">
-            <div class="track-hex-icon" [style.background]="getIconBg(s.name)">
-              <i [class]="getIcon(s.name)"></i>
-            </div>
-            <div class="track-info">
-              <h3>{{s.name}}</h3>
-              <p class="track-meta">Lớp {{selectedGrade}} · Chương trình THPT</p>
-              <div class="track-progress">
-                <div class="track-progress-bar" [style.width]="s.progress + '%'"></div>
-              </div>
-              <span class="track-exercises">{{s.progress}}% hoàn thành</span>
-            </div>
-            <button class="track-btn">Học ngay <i class="fas fa-arrow-right"></i></button>
-          </div>
-        </div>
-      </div>
-    </ng-template>
   </section>
 
   <!-- ===== MAIN CONTENT GRID (Community + Sidebar) ===== -->

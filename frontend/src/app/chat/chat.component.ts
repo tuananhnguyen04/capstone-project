@@ -1,19 +1,24 @@
-import { Component, OnInit, inject, ViewChild, ElementRef, AfterViewChecked, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, ViewChild, ElementRef, AfterViewChecked, ChangeDetectorRef, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ChatService } from '../core/services/chat.service';
-import { SubjectService, Subject, Lesson } from '../core/services/subject.service';
+import { SubjectService, Subject, TeacherDocument } from '../core/services/subject.service';
+import { AuthService } from '../core/services/auth.service';
+import { SafePipe } from '../core/pipes/safe.pipe';
+import { marked } from 'marked';
+import katex from 'katex';
 
-// Extend window to access marked.js from CDN
-declare const marked: any;
+// Extend window to access mermaid from CDN
+declare const mermaid: any;
 
 export interface ChatMessage {
   id?: number;
   subject: number;
   role: 'user' | 'assistant';
   content: string;
+  imageUrl?: string; // Multi-modal image support
   safeHtml?: SafeHtml;
   created_at?: string;
 }
@@ -21,7 +26,7 @@ export interface ChatMessage {
 @Component({
   selector: 'app-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, SafePipe],
   templateUrl: './chat.component.html',
   styleUrls: ['./chat.component.css']
 })
@@ -29,24 +34,49 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   @ViewChild('scrollContainer') private scrollContainer!: ElementRef;
   @ViewChild('messageInput') private messageInput!: ElementRef;
 
+  private platformId = inject(PLATFORM_ID);
+
   messages: ChatMessage[] = [];
   newMessage: string = '';
   subject: Subject | null = null;
-  selectedLesson: Lesson | null = null;
+  selectedDocument: TeacherDocument | null = null;
   isLoading: boolean = false;
+  attachedImage: string | null = null; // Stores Base64 string for preview & send
   private shouldScroll = false;
+  private renderTimer: any; // Debounce timer for Markdown render
+  
+  isInitialLoading: boolean = true; // Flag for first subject fetch
+  errorLoading: boolean = false; // Flag for fetch errors
+  debugMessage: string = ''; // Chứa lỗi runtime để in thẳng lên màn hình
 
   private chatService = inject(ChatService);
   private subjectService = inject(SubjectService);
+  private authService = inject(AuthService);
   private route = inject(ActivatedRoute);
   private sanitizer = inject(DomSanitizer);
   private cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.loadSubject(Number(id));
-    }
+    // [FIX] Use observable params instead of snapshot to avoid white screen on first load
+    this.route.params.subscribe({
+      next: (params) => {
+        try {
+          const id = params['id'];
+          if (id) {
+            this.loadSubject(Number(id));
+          }
+        } catch (e: any) {
+          this.isInitialLoading = false;
+          this.errorLoading = true;
+          this.debugMessage = 'Lỗi Route Subscribe: ' + e.toString();
+        }
+      },
+      error: (e) => {
+        this.isInitialLoading = false;
+        this.errorLoading = true;
+        this.debugMessage = 'Lỗi Route Observable: ' + e.toString();
+      }
+    });
   }
 
   ngAfterViewChecked() {
@@ -56,34 +86,105 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     }
   }
 
+  private _renderMermaid(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    if (typeof mermaid !== 'undefined') {
+      try {
+        const blocks = document.querySelectorAll('.language-mermaid');
+
+        blocks.forEach(block => {
+          const code = block.textContent?.trim() || "";
+
+          // ✅ chỉ render nếu có syntax mermaid thật
+          if (!code.startsWith("graph") &&
+            !code.startsWith("flowchart") &&
+            !code.startsWith("sequenceDiagram") &&
+            !code.startsWith("classDiagram")) {
+            return;
+          }
+
+          const parentPre = block.parentElement;
+
+          if (parentPre && parentPre.tagName === 'PRE') {
+            const div = document.createElement('div');
+            div.className = 'mermaid';
+            div.textContent = code;
+            parentPre.replaceWith(div);
+          }
+        });
+
+        mermaid.run().catch((err: any) => {
+          console.warn("Mermaid render failed", err);
+        });
+
+      } catch (err) {
+        console.warn('Mermaid initialization error:', err);
+      }
+    }
+  }
+
   loadSubject(id: number): void {
-    this.subjectService.getSubjectDetail(id).subscribe((result: Subject) => {
-      // setTimeout defers the state update to AFTER the current change detection cycle,
-      // preventing the NG0100 ExpressionChangedAfterItHasBeenCheckedError.
-      setTimeout(() => {
-        this.subject = result;
-        if (result.chapters && result.chapters.length > 0 && result.chapters[0].lessons.length > 0) {
-          this.selectLesson(result.chapters[0].lessons[0]);
+    const backendUrl = 'http://localhost:8000'; // Hardcoded for local dev, can be moved to environment
+    this.isInitialLoading = true;
+    this.errorLoading = false;
+
+    this.subjectService.getSubjectDetail(id).subscribe({
+      next: (result: Subject) => {
+        // Ensure PDF URLs are absolute so the viewer can fetch them from Django
+        if (result.documents) {
+          result.documents = result.documents.map(doc => {
+            if (doc.pdf_file && !doc.pdf_file.startsWith('http')) {
+              // Ensure path has leading slash
+              const path = doc.pdf_file.startsWith('/') ? doc.pdf_file : `/${doc.pdf_file}`;
+              // Ensure media directory prefixes the path
+              const mediaPath = path.startsWith('/media') ? path : `/media${path}`;
+              doc.pdf_file = `${backendUrl}${mediaPath}`;
+            }
+            return doc;
+          });
         }
-      }, 0);
+
+        this.subject = result;
+        this.isInitialLoading = false;
+        if (result.documents && result.documents.length > 0) {
+          this.selectDocument(result.documents[0]);
+        }
+      },
+      error: (err) => {
+        console.error('Error loading subject', err);
+        this.isInitialLoading = false;
+        this.errorLoading = true;
+        this.isLoading = false;
+        this.debugMessage = 'Lỗi API Backend: ' + (err.message || JSON.stringify(err));
+      }
     });
   }
 
-  selectLesson(lesson: Lesson): void {
-    this.selectedLesson = lesson;
+  selectDocument(doc: TeacherDocument): void {
+    this.selectedDocument = doc;
+    this._loadHistoryAndFocus();
+  }
+
+  private _loadHistoryAndFocus(): void {
     this.messages = [];
     this.isLoading = false;
-    
-    // [FIX #1] Load history from Django when switching lessons
+
+    // [FIX #1] Load history from Django when switching context
     if (this.subject) {
       this.chatService.getChatHistory(this.subject.id).subscribe({
         next: (history: ChatMessage[]) => {
           this.messages = history.map(m => ({
             ...m,
-            safeHtml: this.parseMarkdown(m.content)
+            safeHtml: this.parseMarkdown(m.content, false) // Render Math
           }));
           this.shouldScroll = true;
           this.cdr.detectChanges();
+          
+          // Render Mermaid only after history is in DOM
+          setTimeout(() => {
+            this._renderMermaid();
+          }, 100);
         },
         error: (err) => console.error('Failed to load chat history', err)
       });
@@ -94,32 +195,89 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     }, 100);
   }
 
-  /** Convert Markdown string to sanitized HTML */
-  private parseMarkdown(text: string): SafeHtml {
+  /** Convert Markdown + LaTeX to sanitized HTML with optional KaTeX rendering */
+  private parseMarkdown(text: string, skipKatex: boolean = false): SafeHtml {
     try {
-      // Use marked.js if available (from CDN)
-      const html = typeof marked !== 'undefined'
-        ? marked.parse(text, { breaks: true, gfm: true })
-        : text.replace(/\n/g, '<br>');
-      return this.sanitizer.bypassSecurityTrustHtml(html as string);
+      // ── Step 1: Extract math BEFORE marked.js can escape backslashes ──
+      const mathMap: { placeholder: string; latex: string; display: boolean }[] = [];
+      let counter = 0;
+
+      // Display math $$...$$ — process multi-line expressions safely
+      let processed = text.replace(/\$\$([\s\S]+?)\$\$/g, (match, math) => {
+        const ph = `EDUTEX${counter}D`;
+        counter++;
+        // If skipKatex is true, we still want to show the original math as text
+        mathMap.push({ placeholder: ph, latex: math, display: true });
+        return ph;
+      });
+
+      // Display math \[ ... \] (Block)
+      processed = processed.replace(/\\\[([\s\S]+?)\\\]/g, (match, math) => {
+        const ph = `EDUTEX${counter}D`;
+        counter++;
+        mathMap.push({ placeholder: ph, latex: math, display: true });
+        return ph;
+      });
+
+      // Inline math $...$ — greedy match handles long expressions correctly
+      processed = processed.replace(/\$([^$\n]+)\$/g, (match, math) => {
+        // Remove smart filter to aggressively render all $...$ as Math
+        const ph = `EDUTEX${counter}I`;
+        counter++;
+        mathMap.push({ placeholder: ph, latex: math, display: false });
+        return ph;
+      });
+
+      // ── Step 2: Parse Markdown on the math-free text ──
+      let html: string = marked.parse(processed, { breaks: true, gfm: true }) as string;
+
+      // ── Step 3: Render each math expression with KaTeX (NPM Package) ──
+      if (!skipKatex) {
+        for (const { placeholder, latex, display } of mathMap) {
+          try {
+            const rendered = katex.renderToString(latex.trim(), {
+              displayMode: display,
+              throwOnError: false, // KaTeX will return an error span instead of throwing
+              output: 'html',
+              strict: false // Relax KaTeX rules to avoid failing on minor syntax errors
+            });
+            html = html.replace(placeholder, rendered);
+          } catch (err) {
+            console.warn('KaTeX fallback for:', latex, err);
+            html = html.replace(placeholder, display ? `$$${latex}$$` : `$${latex}$`);
+          }
+        }
+      } else {
+        // Skip rendering or KaTeX not loaded — restore original raw LaTeX
+        for (const { placeholder, latex, display } of mathMap) {
+          html = html.replace(placeholder, display ? `$$${latex}$$` : `$${latex}$`);
+        }
+      }
+
+      return this.sanitizer.bypassSecurityTrustHtml(html);
     } catch {
       return this.sanitizer.bypassSecurityTrustHtml(text.replace(/\n/g, '<br>'));
     }
   }
 
   sendMessage(): void {
-    if (!this.newMessage.trim() || !this.subject || this.isLoading) return;
+    if ((!this.newMessage.trim() && !this.attachedImage) || !this.subject || this.isLoading) return;
 
     const userMsg: ChatMessage = {
       subject: this.subject.id,
       role: 'user',
-      content: this.newMessage,
+      content: this.newMessage || 'Gửi một hình ảnh',
+      imageUrl: this.attachedImage || undefined,
       safeHtml: this.sanitizer.bypassSecurityTrustHtml(this.newMessage)
     };
 
     this.messages.push(userMsg);
     const text = this.newMessage;
+    const imgData = this.attachedImage;
+
+    // Clear input
     this.newMessage = '';
+    this.attachedImage = null;
     this.isLoading = true;
     this.shouldScroll = true;
 
@@ -132,10 +290,11 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     };
     this.messages.push(assistantMsg);
 
-    // Build the lesson context for the AI
-    const lessonContext = this.selectedLesson
-      ? `[Bài học: ${this.selectedLesson.title}] ${text}`
-      : text;
+    // Build the context for the AI
+    let contextTitle = this.subject.name;
+    if (this.selectedDocument) contextTitle = this.selectedDocument.title;
+
+    const lessonContext = `[Môn học: ${this.subject.name}] [Tài liệu: ${contextTitle}] ${text}`;
 
     // Build prior chat history (exclude the placeholder we just added)
     const historyForApi = this.messages.slice(0, -2).map(m => ({
@@ -145,34 +304,47 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
     this.chatService.getChatStream(
       lessonContext,
-      1, // student_id — will come from AuthService later
+      this.authService.getUserId() || 1, // Lấy ID động từ AuthService, fallback về 1
       this.subject.name,
-      historyForApi
+      historyForApi,
+      imgData || undefined
     ).subscribe({
       next: (event: any) => {
         if (event.type === 'token') {
           assistantMsg.content += event.content;
-          // Re-parse Markdown on every chunk (debounced-like via CD)
-          assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content);
-          this.shouldScroll = true;
-          this.cdr.detectChanges();
+          
+          clearTimeout(this.renderTimer);
+          this.renderTimer = setTimeout(() => {
+            // [FEAT] Skip KaTeX during streaming to avoid partial/broken formula rendering
+            assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, true);
+            this.shouldScroll = true;
+            this.cdr.detectChanges();
+          }, 30);
         } else if (event.type === 'tool_start') {
           // Show a temporary "thinking" message while tool executes
           if (!assistantMsg.content) {
             assistantMsg.content = `_${event.content}_`;
-            assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content);
+            assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, false);
             this.cdr.detectChanges();
           }
         } else if (event.type === 'error') {
           assistantMsg.content = `❌ Lỗi: ${event.content}`;
-          assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content);
+          assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, false);
           this.isLoading = false;
           this.cdr.detectChanges();
         } else if (event.type === 'done') {
           this.isLoading = false;
-          assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content);
+          clearTimeout(this.renderTimer);
+
+          // [FEAT] Rendering math fully now that the response is complete
+          assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, false);
           this.shouldScroll = true;
           this.cdr.detectChanges();
+
+          // Wait for DOM to update with final HTML before querying for Mermaid
+          setTimeout(() => {
+            this._renderMermaid();
+          }, 50);
 
           // [FIX #1] Persist to Django
           if (this.subject) {
@@ -190,7 +362,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       error: (err: any) => {
         this.isLoading = false;
         assistantMsg.content = '❌ Không thể kết nối với AI Service. Vui lòng thử lại.';
-        assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content);
+        assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, false);
         console.error('Chat stream error:', err);
         this.cdr.detectChanges();
       },
@@ -205,9 +377,25 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     this.messages = [];
   }
 
+  onFileSelected(event: any): void {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        this.attachedImage = reader.result as string;
+        this.cdr.detectChanges();
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  removeAttachedImage(): void {
+    this.attachedImage = null;
+  }
+
   private scrollToBottom(): void {
     try {
       this.scrollContainer.nativeElement.scrollTop = this.scrollContainer.nativeElement.scrollHeight;
-    } catch (err) {}
+    } catch (err) { }
   }
 }

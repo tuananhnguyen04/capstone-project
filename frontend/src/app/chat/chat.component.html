@@ -1,5 +1,51 @@
+<!-- LOADING SKELETON: Shown while fetching first subject data -->
+<div class="loading-skeleton" *ngIf="isInitialLoading && !subject">
+  <!-- DEBUG TEXT: If screen is white, this proves skeleton is rendering -->
+  <h1 style="position: absolute; top: 10px; left: 10px; z-index: 100000; color: red; font-size: 24px; background: yellow; padding: 10px;">{{ debugMessage || 'SKELETON ĐANG RENDER - CHỜ DATA...' }}</h1>
+
+  <nav class="navbar-mini skeleton-nav">
+    <div class="nav-container-mini">
+      <div class="skeleton-pixel logo-placeholder"></div>
+      <div class="skeleton-pixel breadcrumb-placeholder"></div>
+    </div>
+  </nav>
+
+  <div class="split-container skeleton-body">
+    <div class="textbook-panel skeleton-aside">
+      <div class="skeleton-pixel sidebar-title"></div>
+      <div class="skeleton-pixel sidebar-item" *ngFor="let i of [1,2,3,4]"></div>
+    </div>
+    <div class="chat-container skeleton-main">
+      <!-- Loading Text Indicator -->
+      <div class="loading-indicator-overlay">
+        <i class="fas fa-circle-notch fa-spin"></i> Đang thiết lập không gian học tập...
+      </div>
+
+      <div class="skeleton-pixel content-title"></div>
+      <div class="skeleton-pixel content-line" style="width: 80%"></div>
+      <div class="skeleton-pixel content-line" style="width: 60%"></div>
+      <div class="chat-messages-skeleton">
+        <div class="skeleton-pixel chat-bubble-ai"></div>
+        <div class="skeleton-pixel chat-bubble-user"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ERROR STATE: Shown if subject fails to load -->
+<div class="error-state" *ngIf="errorLoading && !subject">
+  <div class="error-card">
+    <i class="fas fa-exclamation-circle error-icon"></i>
+    <h2>Không thể tải môn học</h2>
+    <p>Rất tiếc, đã có lỗi xảy ra khi tải nội dung bài học. Vui lòng kiểm tra lại kết nối hoặc thử lại sau.</p>
+    <!-- Thêm block hiển thị lỗi debug -->
+    <pre style="text-align: left; background: #ffeeee; color: red; padding: 10px; font-size: 12px; margin-top: 10px;">{{ debugMessage }}</pre>
+    <button class="btn-retry" routerLink="/dashboard">Quay lại Dashboard</button>
+  </div>
+</div>
+
 <div class="workspace-wrapper" *ngIf="subject">
-  <!-- PRIMARY HEADER (Consistent with Dashboard) -->
+
   <nav class="navbar-mini">
     <div class="nav-container-mini">
       <div class="logo-mini" routerLink="/dashboard">
@@ -9,7 +55,7 @@
         <i class="fas fa-chevron-right separator"></i>
         <span>{{ subject.name }}</span>
         <i class="fas fa-chevron-right separator"></i>
-        <span class="lesson-active">{{ selectedLesson?.title || 'Đang tải...' }}</span>
+        <span class="lesson-active">{{ selectedDocument?.title || 'Đang tải...' }}</span>
       </div>
       <div class="nav-tools-mini">
         <button class="btn-tool" routerLink="/dashboard"><i class="fas fa-times"></i> Đóng</button>
@@ -18,54 +64,72 @@
   </nav>
 
   <div class="split-container">
-    <!-- LEFT PANEL: Textbook & Lessons -->
     <aside class="textbook-panel">
       <div class="panel-sidebar">
         <div class="sidebar-header">
-          <h3>Nội dung bài học</h3>
-          <span class="lesson-count">{{ subject.chapters?.length || 0 }} chương</span>
+          <h3>Sách giáo khoa & Tài liệu</h3>
+          <span class="lesson-count">{{ subject.documents?.length || 0 }} tài liệu</span>
         </div>
-        
+
         <nav class="lesson-nav">
-          <div *ngFor="let chapter of subject.chapters" class="chapter-item">
-            <div class="chapter-label">{{ chapter.title }}</div>
-            <div class="lesson-group">
-              <button *ngFor="let lesson of chapter.lessons" 
-                      [class.active]="selectedLesson?.id === lesson.id"
-                      (click)="selectLesson(lesson)"
-                      class="lesson-btn">
-                <div class="status-icon"><i class="fas fa-circle"></i></div>
-                <span class="lesson-title-text">{{ lesson.title }}</span>
-              </button>
-            </div>
+          <div class="lesson-group" *ngIf="subject.documents && subject.documents.length > 0">
+            <button *ngFor="let doc of subject.documents" [class.active]="selectedDocument?.id === doc.id"
+              (click)="selectDocument(doc)" class="lesson-btn">
+              <div class="status-icon"><i class="fas fa-book"></i></div>
+              <span class="lesson-title-text">{{ doc.title }}</span>
+            </button>
           </div>
         </nav>
       </div>
 
       <div class="panel-content">
-        <div class="content-body" *ngIf="selectedLesson">
-          <header class="content-header">
+        <!-- Text Document Content -->
+        <div class="content-body" *ngIf="selectedDocument" [class.full-width]="selectedDocument.pdf_file">
+          <header class="content-header" [style.margin-bottom.px]="selectedDocument.pdf_file ? 20 : 40">
             <div class="content-meta">Lớp {{ subject.grade_level }} · {{ subject.name }}</div>
-            <h1>{{ selectedLesson.title }}</h1>
+            <h1>{{ selectedDocument.title }}</h1>
           </header>
-          
-          <article class="prose-content" [innerHTML]="selectedLesson.content"></article>
-          
-          <footer class="content-footer">
+
+          <article *ngIf="selectedDocument.pdf_file" class="pdf-viewer-container">
+            <iframe [src]="selectedDocument.pdf_file | safeUrl" width="100%" height="100%" style="border: none;">
+              <p>Trình duyệt của bạn không hỗ trợ đọc PDF. <a [href]="selectedDocument.pdf_file" target="_blank">Tải
+                  sách xuống</a>.</p>
+            </iframe>
+          </article>
+          <article *ngIf="!selectedDocument.pdf_file" class="prose-content"
+            [innerHTML]="selectedDocument.content || 'Nội dung sách này đã được số hóa trên Vertex AI Agent Builder. Hãy trò chuyện với AI để tra cứu.'">
+          </article>
+
+          <footer class="content-footer" style="flex-wrap: wrap; gap: 10px;">
             <button class="btn-outline-wide" [routerLink]="['/quiz', subject.id]">
-              <i class="fas fa-clipboard-check"></i> Kiểm tra kiến thức bài này
+              <i class="fas fa-clipboard-check"></i> Làm bài tập
+            </button>
+            <button class="btn-outline-wide"
+              (click)="newMessage='Hãy lập lộ trình học tập cá nhân cho tôi'; sendMessage()">
+              <i class="fas fa-route"></i> Xem lộ trình
+            </button>
+            <button class="btn-outline-wide"
+              (click)="newMessage='Vẽ sơ đồ tư duy tóm tắt cuốn sách này'; sendMessage()">
+              <i class="fas fa-project-diagram"></i> Vẽ Mindmap
             </button>
           </footer>
         </div>
-        
-        <div class="loading-state" *ngIf="!selectedLesson">
-          <div class="spinner"></div>
-          <p>Đang tải nội dung bài học...</p>
+
+          <div class="loading-state" *ngIf="!selectedDocument">
+            <div class="empty-placeholder" *ngIf="subject.documents?.length === 0; else loadingTpl">
+              <i class="fas fa-book-open"></i>
+              <p>Chưa có tài liệu nào cho môn học này.</p>
+              <span class="sub-text">Anh/chị vui lòng vào Trang quản trị (Django Admin) để tải sách PDF lên hoặc dán nội
+                dung bài học nhé!</span>
+            </div>
+            <ng-template #loadingTpl>
+              <div class="spinner"></div>
+              <p>Đang tải nội dung...</p>
+            </ng-template>
+          </div>
         </div>
-      </div>
     </aside>
 
-    <!-- RIGHT PANEL: AI Tutor Chat -->
     <main class="ai-panel">
       <div class="ai-header">
         <div class="ai-branding">
@@ -76,16 +140,22 @@
           </div>
         </div>
         <div class="ai-actions">
-          <button class="btn-icon-tool" title="Xóa lịch sử" (click)="clearChat()"><i class="fas fa-trash-alt"></i></button>
+          <button class="btn-icon-tool" title="Xóa lịch sử" (click)="clearChat()"><i
+              class="fas fa-trash-alt"></i></button>
         </div>
       </div>
 
       <div class="chat-viewport" #scrollContainer>
         <div class="chat-welcome" *ngIf="messages.length === 0">
-          <p>Chào bạn! Tôi là <strong>AI Tutor</strong>. Bạn có thắc mắc gì về bài <strong>{{ selectedLesson?.title || 'đang chọn...' }}</strong> không? Tôi có thể giải thích lý thuyết hoặc hướng dẫn bạn giải bài tập nhé! 😊</p>
+          <p>Chào bạn! Tôi là <strong>AI Tutor</strong>. Bạn có thắc mắc gì về <strong>{{ selectedDocument?.title ||
+              'đang chọn...' }}</strong> không?</p>
           <div class="quick-prompts">
-            <button class="quick-btn" (click)="newMessage = 'Giải thích ngắn gọn bài này cho mình với'; sendMessage()">💡 Tóm tắt bài</button>
-            <button class="quick-btn" (click)="newMessage = 'Cho mình 1 bài tập ví dụ về bài này'; sendMessage()">✏️ Bài tập ví dụ</button>
+            <button class="quick-btn" (click)="newMessage = 'Giải thích cho mình phần này với'; sendMessage()">💡 Giảng
+              bài</button>
+            <button class="quick-btn" (click)="newMessage = 'Cho mình bài tập ví dụ'; sendMessage()">✏️ Bài tập ví
+              dụ</button>
+            <button class="quick-btn" (click)="newMessage = 'Lên lộ trình học tập chi tiết môn này'; sendMessage()">🏆
+              Lộ trình</button>
           </div>
         </div>
 
@@ -94,7 +164,10 @@
             <div class="mini-hex"><i class="fas fa-robot"></i></div>
             <span>AI Tutor</span>
           </div>
-          <div class="message-bubble prose-ai" [innerHTML]="msg.safeHtml"></div>
+          <div class="message-bubble">
+            <img *ngIf="msg.imageUrl" [src]="msg.imageUrl" class="chat-attached-img" alt="Attached image">
+            <div class="prose-ai" [innerHTML]="msg.safeHtml"></div>
+          </div>
         </div>
 
         <div *ngIf="isLoading" class="message-wrapper assistant">
@@ -109,15 +182,22 @@
       </div>
 
       <div class="chat-controls">
+        <div class="image-preview" *ngIf="attachedImage">
+          <img [src]="attachedImage" alt="Preview">
+          <button class="btn-remove-img" (click)="removeAttachedImage()"><i class="fas fa-times"></i></button>
+        </div>
         <div class="input-container">
-          <input #messageInput type="text" [(ngModel)]="newMessage" 
-                 (keyup.enter)="sendMessage()" 
-                 placeholder="Hỏi về bài {{ selectedLesson?.title || 'này' }}...">
-          <button class="btn-send-round" (click)="sendMessage()" [disabled]="!newMessage.trim()">
+          <button class="btn-attach" (click)="fileInput.click()" title="Đính kèm ảnh"><i
+              class="fas fa-paperclip"></i></button>
+          <input type="file" #fileInput (change)="onFileSelected($event)" accept="image/*" style="display: none;">
+          <input #messageInput type="text" [(ngModel)]="newMessage" (keyup.enter)="sendMessage()"
+            placeholder="Hỏi về bài này...">
+          <button class="btn-send-round" (click)="sendMessage()" [disabled]="!newMessage.trim() && !attachedImage">
             <i class="fas fa-paper-plane"></i>
           </button>
         </div>
-        <p class="chat-footer">AI Tutor có thể đưa ra câu trả lời chưa chính xác. Hãy kiểm tra lại kiến thức quan trọng.</p>
+        <p class="chat-footer">AI Tutor có thể đưa ra câu trả lời chưa chính xác. Hãy kiểm tra lại kiến thức quan trọng.
+        </p>
       </div>
     </main>
   </div>

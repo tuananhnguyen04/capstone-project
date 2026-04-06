@@ -4,6 +4,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from .serializers import RegisterSerializer, LoginSerializer, CustomUserSerializer
 from django.contrib.auth import authenticate
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.db.models import Avg, Count
+from apps.quiz.models import QuizSubmission
+from apps.subjects.models import Subject
 
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
@@ -64,3 +67,45 @@ class UserRoleView(generics.RetrieveAPIView):
     
     def get_object(self):
         return self.request.user
+
+class UserProgressView(generics.GenericAPIView):
+    permission_classes = [AllowAny] # Để AI Service có thể gọi mà không cần token phức tạp trong giai đoạn dev (hoặc dùng token internal)
+    
+    def get(self, request):
+        student_id = request.query_params.get('student_id')
+        subject_name = request.query_params.get('subject')
+        
+        if not student_id:
+            return Response({"error": "student_id is required"}, status=status.HTTP_400_BAD_REQUEST)
+            
+        # Lấy tất cả submissions của học sinh
+        submissions = QuizSubmission.objects.filter(user_id=student_id)
+        
+        if subject_name:
+            submissions = submissions.filter(quiz__subject__name__icontains=subject_name)
+            
+        stats = submissions.aggregate(
+            avg_score=Avg('score'),
+            total_quizzes=Count('id')
+        )
+        
+        avg_score = stats.get('avg_score') or 0
+        total_quizzes = stats.get('total_quizzes') or 0
+        
+        # Tìm các chủ đề yếu (Môn học có điểm trung bình < 5.0)
+        # Ở đây ta group theo Subject
+        weak_topics = []
+        if total_quizzes > 0:
+            subject_stats = submissions.values('quiz__subject__name').annotate(
+                subj_avg=Avg('score')
+            ).filter(subj_avg__lt=5.0)
+            
+            weak_topics = [item['quiz__subject__name'] for item in subject_stats]
+            
+        return Response({
+            "progress": {
+                "average_score": float(avg_score),
+                "total_quizzes": total_quizzes,
+                "weak_topics": weak_topics
+            }
+        }, status=status.HTTP_200_OK)
