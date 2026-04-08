@@ -2,11 +2,10 @@ import { Component, OnInit, inject, ViewChild, ElementRef, AfterViewChecked, Cha
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { DomSanitizer, SafeHtml, SafeUrl } from '@angular/platform-browser';
 import { ChatService } from '../core/services/chat.service';
 import { SubjectService, Subject, TeacherDocument } from '../core/services/subject.service';
 import { AuthService } from '../core/services/auth.service';
-import { SafePipe } from '../core/pipes/safe.pipe';
 import { marked } from 'marked';
 import katex from 'katex';
 
@@ -26,7 +25,7 @@ export interface ChatMessage {
 @Component({
   selector: 'app-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SafePipe],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './chat.component.html',
   styleUrls: ['./chat.component.css']
 })
@@ -40,6 +39,9 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   newMessage: string = '';
   subject: Subject | null = null;
   selectedDocument: TeacherDocument | null = null;
+  showPdf: boolean = false; // [FIX] Lazy load PDF
+  currentSafePdfUrl: SafeUrl | null = null; // [FIX] Store sanitized URL to prevent reloading on typing
+
   isLoading: boolean = false;
   attachedImage: string | null = null; // Stores Base64 string for preview & send
   private shouldScroll = false;
@@ -49,6 +51,13 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   errorLoading: boolean = false; // Flag for fetch errors
   debugMessage: string = ''; // Chứa lỗi runtime để in thẳng lên màn hình
 
+
+
+  // Getter trả về number cho routerLink '/quiz-practice' — tránh lỗi TS2345 trong template
+  get selectedDocId(): number {
+    return this.selectedDocument?.id ?? 0;
+  }
+
   private chatService = inject(ChatService);
   private subjectService = inject(SubjectService);
   private authService = inject(AuthService);
@@ -57,24 +66,21 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   private cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
-    // [FIX] Use observable params instead of snapshot to avoid white screen on first load
+    // [FIX SSR] Cho phép nạp dữ liệu ngay lập tức.
+    // Trên Server: fetch qua Docker service "backend:8000".
+    // Trên Client: dùng dữ liệu từ TransferState, tránh fetch lại lần 2.
     this.route.params.subscribe({
       next: (params) => {
-        try {
-          const id = params['id'];
-          if (id) {
-            this.loadSubject(Number(id));
-          }
-        } catch (e: any) {
-          this.isInitialLoading = false;
-          this.errorLoading = true;
-          this.debugMessage = 'Lỗi Route Subscribe: ' + e.toString();
+        const id = params['id'];
+        if (id) {
+          this.loadSubject(Number(id));
         }
       },
       error: (e) => {
         this.isInitialLoading = false;
         this.errorLoading = true;
         this.debugMessage = 'Lỗi Route Observable: ' + e.toString();
+        this.cdr.detectChanges();
       }
     });
   }
@@ -92,34 +98,39 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     if (typeof mermaid !== 'undefined') {
       try {
         const blocks = document.querySelectorAll('.language-mermaid');
+        const validNodes: Element[] = [];
 
         blocks.forEach(block => {
-          const code = block.textContent?.trim() || "";
+          const code = block.textContent?.trim() || '';
 
-          // ✅ chỉ render nếu có syntax mermaid thật
-          if (!code.startsWith("graph") &&
-            !code.startsWith("flowchart") &&
-            !code.startsWith("sequenceDiagram") &&
-            !code.startsWith("classDiagram")) {
-            return;
-          }
+          // Chỉ render block là Mermaid hợp lệ, bỏ qua math/text/code bình thường
+          const isMermaid = code.startsWith('graph') ||
+            code.startsWith('flowchart') ||
+            code.startsWith('sequenceDiagram') ||
+            code.startsWith('classDiagram') ||
+            code.startsWith('mindmap') ||
+            code.startsWith('gantt');
+
+          if (!isMermaid) return;
 
           const parentPre = block.parentElement;
-
           if (parentPre && parentPre.tagName === 'PRE') {
             const div = document.createElement('div');
             div.className = 'mermaid';
             div.textContent = code;
             parentPre.replaceWith(div);
+            validNodes.push(div);
           }
         });
 
-        mermaid.run().catch((err: any) => {
-          console.warn("Mermaid render failed", err);
-        });
+        if (validNodes.length > 0) {
+          (mermaid.run({ nodes: validNodes }) as Promise<void>).catch((err: any) => {
+            console.warn('Mermaid render failed:', err);
+          });
+        }
 
       } catch (err) {
-        console.warn('Mermaid initialization error:', err);
+        console.warn('Mermaid error:', err);
       }
     }
   }
@@ -131,13 +142,11 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
     this.subjectService.getSubjectDetail(id).subscribe({
       next: (result: Subject) => {
-        // Ensure PDF URLs are absolute so the viewer can fetch them from Django
+        // [FIX SSR] Thực hiện cập nhật logic dữ liệu
         if (result.documents) {
           result.documents = result.documents.map(doc => {
             if (doc.pdf_file && !doc.pdf_file.startsWith('http')) {
-              // Ensure path has leading slash
               const path = doc.pdf_file.startsWith('/') ? doc.pdf_file : `/${doc.pdf_file}`;
-              // Ensure media directory prefixes the path
               const mediaPath = path.startsWith('/media') ? path : `/media${path}`;
               doc.pdf_file = `${backendUrl}${mediaPath}`;
             }
@@ -147,8 +156,16 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
         this.subject = result;
         this.isInitialLoading = false;
+        
+        // Trình duyệt cần detectChanges để cập nhật UI sau khi lấy từ Cache (đồng bộ)
+        if (isPlatformBrowser(this.platformId)) {
+          this.cdr.detectChanges();
+        }
+
         if (result.documents && result.documents.length > 0) {
           this.selectDocument(result.documents[0]);
+        } else {
+          this._loadHistoryAndFocus();
         }
       },
       error: (err) => {
@@ -157,12 +174,24 @@ export class ChatComponent implements OnInit, AfterViewChecked {
         this.errorLoading = true;
         this.isLoading = false;
         this.debugMessage = 'Lỗi API Backend: ' + (err.message || JSON.stringify(err));
+        if (isPlatformBrowser(this.platformId)) {
+          this.cdr.detectChanges();
+        }
       }
     });
   }
 
   selectDocument(doc: TeacherDocument): void {
     this.selectedDocument = doc;
+    this.showPdf = false;
+
+    // [FIX] Sanitize URL once here instead of using a getter to prevent iframe reload on every keystroke
+    if (doc.pdf_file && doc.pdf_file.startsWith('http')) {
+      this.currentSafePdfUrl = this.sanitizer.bypassSecurityTrustResourceUrl(doc.pdf_file);
+    } else {
+      this.currentSafePdfUrl = null;
+    }
+
     this._loadHistoryAndFocus();
   }
 

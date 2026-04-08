@@ -8,8 +8,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 export class SafePipe implements PipeTransform {
   constructor(private sanitizer: DomSanitizer) {}
 
-  transform(url: string): SafeResourceUrl {
-    // Return a SafeResourceUrl for iframes, embeds, or objects
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+  transform(url: string | null | undefined): SafeResourceUrl {
+    return this.sanitizer.bypassSecurityTrustResourceUrl(url ?? '');
   }
 }

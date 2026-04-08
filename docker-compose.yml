@@ -78,6 +78,9 @@ services:
     environment:
       - PORT=8001
       - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials.json
+      - GCP_PROJECT_ID=${GCP_PROJECT_ID}
+      - GCP_LOCATION=${GCP_LOCATION}
+      - VERTEX_MODEL_ID=${VERTEX_MODEL_ID}
     ports:
       - "8001:8001"
     volumes:

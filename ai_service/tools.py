@@ -9,6 +9,7 @@ import os
 import httpx
 from langchain_core.tools import tool
 from google.cloud import discoveryengine
+from google.oauth2 import service_account
 
 # URL nội bộ của Django Backend — đối với dev local dùng localhost
 DJANGO_BACKEND_URL = os.environ.get("DJANGO_BACKEND_URL", "http://localhost:8000")
@@ -38,7 +39,14 @@ def search_agent_builder(query: str) -> str:
     if not all([project_id, location, data_store_id]):
          return "Lỗi cấu hình Agent Builder ID. Vui lòng thử trả lời theo hiểu biết chung."
 
-    client = discoveryengine.SearchServiceClient()
+    credentials_path = "/app/credentials.json"
+    
+    # [FIX] Explicitly load service account to solve 401 Auth errors
+    creds = None
+    if os.path.exists(credentials_path):
+        creds = service_account.Credentials.from_service_account_file(credentials_path)
+
+    client = discoveryengine.SearchServiceClient(credentials=creds)
     serving_config = client.serving_config_path(
         project=project_id,
         location=location,
@@ -133,29 +141,45 @@ async def check_student_progress(student_id: int, subject: str = "") -> str:
 # Tool 3: Sinh câu hỏi quiz nhanh (NO self-HTTP call)
 # ─────────────────────────────────────────────────
 @tool
-def generate_quick_quiz(topic: str, num_questions: int = 3) -> str:
+def generate_quick_quiz(topic: str, context: str = "", num_questions: int = 3) -> str:
     """
-    Sinh ra các câu hỏi trắc nghiệm nhanh về một chủ đề vừa được học.
-    Dùng tool này khi AI muốn đề xuất kiểm tra nhanh sau khi giải thích
-    một khái niệm cho học sinh.
-
-    [FIX #3] Function này KHÔNG còn gọi HTTP endpoint của chính nó nữa.
-    AI sẽ tự tạo câu hỏi dựa trên kiến thức của model.
+    Sinh bài tập Trắc nghiệm (Multiple Choice) chuyên sâu từ trang sách hoặc chủ đề.
+    Dùng công cụ này khi user yêu cầu "cho bài tập về trang này", 
+    "kiểm tra tôi", hoặc "flashcard".
 
     Args:
-        topic: Chủ đề cần tạo câu hỏi (ví dụ: "hàm đệ quy")
-        num_questions: Số lượng câu hỏi (mặc định 3, tối đa 5)
+        topic: Chủ đề (VD: 'đạo hàm') hoặc 'trang sách hiện tại'.
+        context: Chữ được bôi đen hoặc nội dung văn bản từ sách gửi lên (nếu có).
+        num_questions: Số lượng câu (mặc định 3, tối đa 5).
 
     Returns:
-        Hướng dẫn để AI tự sinh câu hỏi trắc nghiệm về chủ đề.
+        Một chỉ thị bắt buộc LLM phải nhả ra (output) định dạng JSON.
     """
     num_questions = min(num_questions, 5)
-    return (
-        f"Hãy tạo {num_questions} câu hỏi trắc nghiệm (A/B/C/D) về chủ đề '{topic}', "
-        f"phù hợp với chương trình THPT Việt Nam. "
-        f"Đánh dấu đáp án đúng bằng dấu *. Trình bày rõ ràng, ngắn gọn."
+    
+    instruction = (
+        f"IMPORTANT INSTRUCTION: The user wants an interactive Quiz covering '{topic}'.\n"
     )
+    if context:
+         instruction += f"Based strictly on this context: '{context[:500]}...'\n"
+         
+    instruction += (
+        f"Generate exactly {num_questions} Multiple Choice questions.\n"
+        "You MUST output the result as a raw JSON block wrapped in ```json\n\n```. "
+        "Each question MUST follow this schema:\n"
+        "[\n"
+        "  {\n"
+        "    \"question\": \"Nội dung câu hỏi?\",\n"
+        "    \"options\": [\"Đáp án A\", \"Đáp án B\", \"Đáp án C\", \"Đáp án D\"],\n"
+        "    \"correct_index\": 0,\n"
+        "    \"explanation\": \"Giải thích ngắn gọn tại sao đúng.\"\n"
+        "  }\n"
+        "]\n"
+        "Do NOT output any other conversational text before or after the JSON block. Only the JSON block."
+    )
+    
+    return instruction
 
 
 # Danh sách tất cả tools để import vào agent.py
-ALL_TOOLS = [search_agent_builder, check_student_progress, generate_quick_quiz]
+ALL_TOOLS = [search_agent_builder, check_student_progress]

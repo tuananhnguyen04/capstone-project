@@ -9,6 +9,7 @@ Bug fixes:
 import os
 from pathlib import Path
 from langchain_google_vertexai import ChatVertexAI
+from google.oauth2 import service_account
 from tools import ALL_TOOLS
 
 # ─────────────────────────────────────────────────
@@ -91,14 +92,30 @@ def create_agent(subject_name: str = ""):
     """
     from langgraph.prebuilt import create_react_agent
 
-    model_id = os.environ.get("VERTEX_MODEL_ID", "gemini-2.0-flash")
+    model_id = os.environ.get("VERTEX_MODEL_ID", "gemini-2.5-flash-lite")
+
+    # Use environment variable if set, otherwise try Docker path, then local path
+    credentials_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "/app/credentials.json")
+    if not os.path.exists(credentials_path):
+        # Fallback to local path relative to this file's directory
+        credentials_path = Path(__file__).parent / "credentials.json"
+    
+    # [FIX] Explicitly load service account to solve 401 Auth errors
+    creds = None
+    if os.path.exists(credentials_path):
+        try:
+            creds = service_account.Credentials.from_service_account_file(str(credentials_path))
+            print(f"[AI Agent] Loaded credentials from: {credentials_path}")
+        except Exception as e:
+            print(f"[AI Agent] Error loading credentials from {credentials_path}: {e}")
 
     llm = ChatVertexAI(
         model_name=model_id,
         project=os.environ.get("GCP_PROJECT_ID"),
         location=os.environ.get("GCP_LOCATION", "us-central1"),
+        credentials=creds,
         streaming=True,
-        temperature=0.3,
+        temperature=0.2,
         max_output_tokens=4096,
     )
 

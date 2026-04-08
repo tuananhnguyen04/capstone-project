@@ -90,19 +90,30 @@
             <h1>{{ selectedDocument.title }}</h1>
           </header>
 
-          <article *ngIf="selectedDocument.pdf_file" class="pdf-viewer-container">
-            <iframe [src]="selectedDocument.pdf_file | safeUrl" width="100%" height="100%" style="border: none;">
-              <p>Trình duyệt của bạn không hỗ trợ đọc PDF. <a [href]="selectedDocument.pdf_file" target="_blank">Tải
-                  sách xuống</a>.</p>
+          <!-- [FIX] Lazy Load PDF: Tránh nạp PDF ngay lập tức vì sẽ chiếm dụng cực kỳ nhiều tài nguyên lúc mới vào trang -->
+          <article *ngIf="currentSafePdfUrl" class="pdf-viewer-container">
+            <ng-container *ngIf="!showPdf">
+              <div class="pdf-lazy-placeholder">
+                <i class="fas fa-file-pdf"></i>
+                <h3>Tài liệu PDF: {{ selectedDocument.title }}</h3>
+                <p>Nhấn vào nút bên dưới để tải và xem SGK. Việc mở SGK chỉ khi cần sẽ giúp quá trình trò chuyện AI mượt mà hơn.</p>
+                <button class="btn-primary-glow" (click)="showPdf = true">
+                  <i class="fas fa-book-open"></i> Mở xem SGK
+                </button>
+              </div>
+            </ng-container>
+            <iframe *ngIf="showPdf" [src]="currentSafePdfUrl" width="100%" height="100%" style="border: none;">
+              <p>Trình duyệt của bạn không hỗ trợ đọc PDF. <a [href]="selectedDocument?.pdf_file" target="_blank">Tải sách xuống</a>.</p>
             </iframe>
           </article>
+          
           <article *ngIf="!selectedDocument.pdf_file" class="prose-content"
             [innerHTML]="selectedDocument.content || 'Nội dung sách này đã được số hóa trên Vertex AI Agent Builder. Hãy trò chuyện với AI để tra cứu.'">
           </article>
 
           <footer class="content-footer" style="flex-wrap: wrap; gap: 10px;">
-            <button class="btn-outline-wide" [routerLink]="['/quiz', subject.id]">
-              <i class="fas fa-clipboard-check"></i> Làm bài tập
+            <button class="btn-outline-wide" [routerLink]="['/quiz-practice', subject.id, selectedDocId]">
+              <i class="fas fa-bolt-lightning"></i> Luyện tập AI
             </button>
             <button class="btn-outline-wide"
               (click)="newMessage='Hãy lập lộ trình học tập cá nhân cho tôi'; sendMessage()">

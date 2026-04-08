@@ -74,9 +74,9 @@ export class Dashboard implements OnInit {
 
   onQuizSelect(subject?: any): void {
     if (subject && subject.id) {
-      this.router.navigate(['/quiz', subject.id]);
+      this.router.navigate(['/quiz-practice', subject.id, 0]);
     } else if (this.subjects.length > 0) {
-      this.router.navigate(['/quiz', this.subjects[0].id]);
+      this.router.navigate(['/quiz-practice', this.subjects[0].id, 0]);
     }
   }
 

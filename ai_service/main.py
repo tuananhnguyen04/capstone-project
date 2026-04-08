@@ -31,13 +31,7 @@ load_dotenv(override=True)
 
 from agent import create_agent
 
-# ─────────────────────────────────────────────────
-# Khởi tạo Agent một lần duy nhất khi app start
-# ─────────────────────────────────────────────────
-# ─────────────────────────────────────────────────
-# Khởi tạo LLM một lần duy nhất khi app start
-# ─────────────────────────────────────────────────
-_agent_cache: dict = {}  # Cache agent theo môn học để tránh khởi tạo lại
+_agent_cache: dict = {} 
 _llm_ready = False
 
 @asynccontextmanager
@@ -60,9 +54,7 @@ async def lifespan(app: FastAPI):
     print("[AI Service] Stopping AI Service...")
 
 
-# ─────────────────────────────────────────────────
-# FastAPI Application
-# ─────────────────────────────────────────────────
+
 app = FastAPI(
     title="EduTutor AI Service",
     description="Microservice xử lý Agentic Workflow cho Gia sư AI",
@@ -83,11 +75,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-# ─────────────────────────────────────────────────
-# [FIX #2] Simple API Key Security Middleware
-# Bảo vệ các endpoint /api/ khỏi truy cập trái phép
-# ─────────────────────────────────────────────────
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
@@ -238,6 +225,14 @@ async def _stream_agent_response(
             if event_type == "on_chat_model_stream":
                 chunk = event.get("data", {}).get("chunk", {})
                 content = getattr(chunk, "content", "") or ""
+                
+                # Gemini sometimes returns chunk.content as a list of dicts instead of a raw string
+                if isinstance(content, list):
+                    text_parts = [str(p.get("text", "")) for p in content if isinstance(p, dict) and "text" in p]
+                    content = "".join(text_parts)
+                elif not isinstance(content, str):
+                    content = str(content)
+                    
                 if content:
                     yield _format_sse({"type": "token", "content": content})
 
@@ -266,16 +261,12 @@ async def _stream_agent_response(
         yield _format_sse({"type": "done", "content": ""})
 
 
-
-# ─────────────────────────────────────────────────
-# Chạy trực tiếp (chỉ dùng khi debug local)
-# ─────────────────────────────────────────────────
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
         port=8001,
-        reload=True,  # Tự restart khi code thay đổi (chỉ dùng khi dev)
+        reload=True,
         log_level="info"
     )

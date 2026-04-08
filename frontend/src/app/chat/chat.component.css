@@ -965,3 +965,64 @@
 .prose-ai .katex-html {
   max-width: 100%;
 }
+
+/* ─ Lazy Load PDF Styling ─ */
+.pdf-lazy-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 400px;
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(20px);
+  border-radius: 20px;
+  border: 1px dashed var(--c-border);
+  text-align: center;
+  padding: 40px;
+  box-sizing: border-box;
+}
+
+.pdf-lazy-placeholder i.fa-file-pdf {
+  font-size: 64px;
+  color: #ef4444;
+  margin-bottom: 24px;
+  filter: drop-shadow(0 8px 16px rgba(239, 68, 68, 0.3));
+}
+
+.pdf-lazy-placeholder h3 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 12px;
+}
+
+.pdf-lazy-placeholder p {
+  font-size: 15px;
+  color: var(--c-text-sub);
+  margin-bottom: 32px;
+  max-width: 400px;
+  line-height: 1.6;
+}
+
+.btn-primary-glow {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  color: white;
+  border: none;
+  padding: 16px 32px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3);
+  transition: all 0.3s;
+}
+
+.btn-primary-glow:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(99, 102, 241, 0.4);
+  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+}
