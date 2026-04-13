@@ -72,4 +72,6 @@ temp_ssr.html
 
 # AI service secrets
 ai_service/*.json
+*.json
+credentials.json
 !ai_service/credentials.json
