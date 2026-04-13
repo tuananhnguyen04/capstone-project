@@ -88,7 +88,9 @@ urlpatterns = [
     path('api/users/', include('apps.users.urls')),
     path('api/chat/', include('apps.chat.urls')),
     path('api/subjects/', include('apps.subjects.urls')),
+    path('api/curriculum/', include('apps.curriculum.urls')),
     path('api/quiz/', include('apps.quiz.urls')),
+    path('api/gamification/', include('apps.gamification.urls')),
 ]
 
 from django.conf import settings

@@ -1,91 +1,60 @@
 """
 main.py — Điểm vào (Entry Point) của AI Service.
-
-Đây là trái tim của toàn bộ microservice. File này:
-1. Khởi tạo ứng dụng FastAPI.
-2. Chạy AgentExecutor một lần duy nhất khi app start (lifespan).
-3. Định nghĩa endpoint POST /api/v1/chat để nhận câu hỏi từ Angular.
-4. Thực hiện toàn bộ Agentic Loop (Bước 2–6 theo architecture).
-5. Stream token từng chữ một về Angular Frontend.
-
-Sơ đồ luồng chính:
-Angular → POST /api/v1/chat → AgentExecutor (LangChain)
-    → Gemini suy nghĩ → Gọi Tool → Django Backend
-    → Gemini tổng hợp → StreamingResponse → Angular
 """
 
 import os
 import json
 import asyncio
+import httpx
+from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from langchain_core.messages import HumanMessage, AIMessage
 from dotenv import load_dotenv
 
+from pdf_extractor import extract_toc_from_pdf, extract_pages_content
+
+# Load environment variables
 load_dotenv(override=True)
 
-from agent import create_agent
+from agent import AgentFactory
+from langchain_core.messages import HumanMessage, AIMessage
 
-_agent_cache: dict = {} 
+# Initialize LLM early
 _llm_ready = False
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """
-    Lifespan event: chạy code khi app bắt đầu và khi tắt.
-    Khởi tạo agent mặc định để kiểm tra kết nối Vertex AI.
-    """
+    """Khởi tạo tài nguyên khi app start."""
     global _llm_ready
-    print("[AI Service] Initializing AI Agent with Vertex AI...")
     try:
-        # Tạo agent mặc định để warm up kết nối
-        _agent_cache[""] = create_agent("")
+        AgentFactory.get_llm()
         _llm_ready = True
-        print("[AI Service] AI Agent is ready!")
+        print("✅ [AI Service] Gemini LLM đã sẵn sàng.")
     except Exception as e:
-        print(f"[AI Service] Error initializing Agent: {e}")
-        _llm_ready = False
+        print(f"❌ [AI Service] Lỗi khởi tạo LLM: {e}")
     yield
-    print("[AI Service] Stopping AI Service...")
 
+app = FastAPI(lifespan=lifespan, title="EduTutor AI Service")
 
-
-app = FastAPI(
-    title="EduTutor AI Service",
-    description="Microservice xử lý Agentic Workflow cho Gia sư AI",
-    version="1.0.0",
-    lifespan=lifespan
-)
-
-# Cho phép Angular (localhost:4200) gọi API này
+# CORS Configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:4200",
-        "http://127.0.0.1:4200",
-        os.environ.get("FRONTEND_URL", "")
-    ],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-from fastapi import Request
-from fastapi.responses import JSONResponse
-
-AI_SERVICE_KEY = os.environ.get("AI_SERVICE_KEY", "dev-ai-key-change-in-production")
+# API Key Middleware
+AI_SERVICE_KEY = os.environ.get("AI_SERVICE_KEY", "dev-ai-key-edututor-2024")
 
 @app.middleware("http")
 async def api_key_middleware(request: Request, call_next):
-    """
-    Kiểm tra X-AI-Service-Key header cho tất cả route /api/.
-    Bỏ qua request OPTIONS (CORS preflight) để tránh từ chối request từ trình duyệt.
-    """
     if request.url.path.startswith("/api/") and request.method != "OPTIONS":
         key = request.headers.get("X-AI-Service-Key", "")
         if key != AI_SERVICE_KEY:
@@ -95,178 +64,199 @@ async def api_key_middleware(request: Request, call_next):
             )
     return await call_next(request)
 
-
 # ─────────────────────────────────────────────────
-# Pydantic Models (Request / Response Schema)
+# Endpoint 1: Chat Streaming (Agentic Loop)
 # ─────────────────────────────────────────────────
-class ChatMessage(BaseModel):
-    role: str           # "human" hoặc "ai"
-    content: str
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, description="Câu hỏi của học sinh")
-    student_id: int = Field(default=0, description="ID học sinh để personalize")
-    subject: str = Field(default="", description="Môn học context (Toán, Lý, Hóa...)")
-    image_data: str = Field(default="", description="Base64 image upload")
-    chat_history: list[ChatMessage] = Field(
-        default=[],
-        description="Lịch sử hội thoại (tối đa 10 tin nhắn gần nhất)"
-    )
+    message: str
+    chat_history: list = []
+    subject_name: str = "Chung" # Thêm để AI biết đang học môn nào
+    subject_id: int = None
+    grade_level: int = 10
+    image_data: str = None # Base64 data URL
 
-class HealthResponse(BaseModel):
-    status: str
-    agent_ready: bool
-    model: str
-
-
-# ─────────────────────────────────────────────────
-# Endpoints
-# ─────────────────────────────────────────────────
-
-@app.get("/health", response_model=HealthResponse)
-async def health_check():
-    """Kiểm tra AI Service có đang chạy không — Angular có thể ping endpoint này."""
-    return HealthResponse(
-        status="ok",
-        agent_ready=_llm_ready,
-        model=os.environ.get("VERTEX_MODEL_ID", "gemini-2.0-flash")
-    )
-
+def _format_sse(data: dict) -> str:
+    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 @app.post("/api/v1/chat")
-async def chat(request: ChatRequest):
-    """
-    Endpoint chính: Nhận câu hỏi từ Angular và stream câu trả lời AI về.
-
-    Quá trình xử lý (Agentic Loop):
-    Bước 2: Chuẩn bị Prompt + Chat History + Tools
-    Bước 3: Gemini suy nghĩ, quyết định gọi Tool nào
-    Bước 4: Tool thực thi (gọi Django backend)
-    Bước 5: Gemini tổng hợp câu trả lời cuối cùng
-    Bước 6: Stream từng token về Angular
-    """
+async def chat_endpoint(request: ChatRequest):
     if not _llm_ready:
-        raise HTTPException(
-            status_code=503,
-            detail="AI Agent chưa sẵn sàng. Vui lòng thử lại sau vài giây."
-        )
+        raise HTTPException(status_code=503, detail="AI Service is starting up...")
 
-    # Lấy hoặc tạo agent phù hợp với môn học (cache để tái sử dụng)
-    subject_key = request.subject.lower().strip() if request.subject else ""
-    if subject_key not in _agent_cache:
-        print(f"[AI Service] Creating agent for subject: '{request.subject}'")
-        _agent_cache[subject_key] = create_agent(request.subject)
-    agent_executor = _agent_cache[subject_key]
+    async def event_generator():
+        try:
+            # Lấy đồ thị agent (Multi-Agent StateGraph)
+            agent_graph = AgentFactory.get_agent(request.subject_name)
+            
+            # Cấu hình bộ nhớ phiên học (Thread ID)
+            # Điều này giúp AI nhớ hội thoại mà không cần gửi lại toàn bộ history
+            thread_id = f"user_subject_{request.subject_id or 'default'}"
+            config = {"configurable": {"thread_id": thread_id}}
 
-    # Chuyển đổi lịch sử chat từ Pydantic sang LangChain Messages
-    lc_history = []
-    for msg in request.chat_history[-10:]:  # Chỉ giữ 10 tin nhắn gần nhất
-        if msg.role == "human":
-            lc_history.append(HumanMessage(content=msg.content))
-        elif msg.role == "ai":
-            lc_history.append(AIMessage(content=msg.content))
+            # Chuẩn bị tin nhắn hiện tại
+            if request.image_data:
+                user_content = [
+                    {"type": "text", "text": request.message},
+                    {"type": "image_url", "image_url": {"url": request.image_data}}
+                ]
+                current_message = HumanMessage(content=user_content)
+            else:
+                current_message = HumanMessage(content=request.message)
 
-    # Thêm context môn học vào câu hỏi nếu học sinh chọn môn
-    enriched_input = request.message
-    if request.subject:
-        enriched_input = f"[Môn học: {request.subject}] {request.message}"
+            # Thực thi đồ thị dưới dạng stream
+            async for event in agent_graph.astream_events(
+                {
+                    "messages": [current_message], 
+                    "subject_name": request.subject_name,
+                    "grade_level": request.grade_level  # TRUYỀN THÊM THÔNG TIN LỚP
+                },
+                config=config,
+                version="v1"
+            ):
+                event_type = event["event"]
 
-    # Trả về StreamingResponse để Angular nhận từng token một
-    return StreamingResponse(
-        _stream_agent_response(agent_executor, enriched_input, lc_history, request.student_id, request.image_data),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",  # Tắt buffering cho Nginx nếu dùng
-        }
+                # 1. Stream nội dung từ AI (Lọc bỏ Reviewer)
+                if event_type == "on_chat_model_stream":
+                    # Lấy tên node hiện tại từ metadata
+                    node_name = event.get("metadata", {}).get("langgraph_node", "")
+                    
+                    # Chỉ cho phép stream từ Planner và Synthesizer
+                    if node_name != "reviewer":
+                        chunk = event.get("data", {}).get("chunk", {})
+                        content = getattr(chunk, "content", "") or ""
+                        if content:
+                            yield _format_sse({"type": "token", "content": content})
+
+                # 2. Thông báo khi các Tool đang chạy
+                elif event_type == "on_tool_start":
+                    tool_name = event.get("name", "")
+                    status_text = "Đang tính toán..." if tool_name == "python_calculator" else f"Đang tra cứu: {tool_name}..."
+                    yield _format_sse({"type": "tool_start", "content": status_text})
+
+                # 3. Thông báo khi Reviewer đang phản biện (Elite Feature)
+                elif event_type == "on_chain_start" and event.get("name") == "reviewer":
+                    yield _format_sse({"type": "tool_start", "content": "🔍 Đang kiểm tra độ chính xác..."})
+
+            yield _format_sse({"type": "done", "content": ""})
+
+        except Exception as exc:
+            print(f"❌ [Chat Error]: {exc}")
+            yield _format_sse({"type": "error", "content": str(exc)})
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+# ─────────────────────────────────────────────────
+# Endpoint 2: Generate Granular AI Quiz
+# ─────────────────────────────────────────────────
+
+class QuizGenerateRequest(BaseModel):
+    subject_name: str
+    grade_level: int = 10
+    chapter_title: str
+    num_questions: int = 5
+    lesson_id: int = None
+
+from pydantic import BaseModel, Field
+from typing import List
+
+class QuizQuestion(BaseModel):
+    question: str = Field(..., description="Nội dung câu hỏi")
+    options: List[str] = Field(..., description="Danh sách 4 lựa chọn")
+    correct_index: int = Field(..., description="Chỉ số đáp án đúng (0-3)")
+    explanation: str = Field(..., description="Giải thích chi tiết lý do đáp án đó đúng")
+
+class QuizResponse(BaseModel):
+    questions: List[QuizQuestion]
+
+@app.post("/api/v1/generate-quiz")
+async def generate_quiz(request: QuizGenerateRequest):
+    llm = AgentFactory.get_llm()
+    lesson_content = ""
+    target_topic = request.chapter_title
+
+    # 1. RAG Logic (Giữ nguyên phần đọc PDF)
+    if request.lesson_id:
+        try:
+            backend_url = os.environ.get("DJANGO_BACKEND_URL", "http://edututor_backend:8000")
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(f"{backend_url}/api/curriculum/lessons/{request.lesson_id}/", timeout=10)
+                if resp.status_code == 200:
+                    lesson_data = resp.json()
+                    raw_content = lesson_data.get("content", "")
+                    
+                    import re
+                    page_match = re.search(r'\[PAGE_START:(\d+)\]', raw_content)
+                    page_start = int(page_match.group(1)) if page_match else 0
+                    
+                    media_path = Path("/app/media/books/pdfs")
+                    prefix_map = {"toán": "Toan", "vật lý": "Ly", "hóa học": "Hoa", "địa lý": "Dia", "lịch sử": "Su", "gdcd": "GDCD"}
+                    prefix = prefix_map.get(request.subject_name.lower(), "Toan")
+                    
+                    matches = list(media_path.glob(f"{prefix}_{request.grade_level}*.pdf"))
+                    if matches:
+                        pdf_file = str(matches[0])
+                        lesson_content = await extract_pages_content(pdf_file, page_start, page_start + 2)
+                        target_topic = lesson_data['title']
+        except Exception as e:
+            print(f"⚠️ RAG failed: {e}")
+
+            # 2. Sử dụng Structured Output thay vì Regex
+    prompt_text = (
+        f"Bạn là giáo viên giỏi {request.subject_name} lớp {request.grade_level} tại Việt Nam.\n"
+        f"Hãy soạn chính xác {request.num_questions} câu hỏi trắc nghiệm về kiến thức: \"{target_topic}\".\n"
+        "Mọi công thức toán học BẮT BUỘC phải bọc trong cặp dấu $...$.\n"
+        f"{'DỮ LIỆU THAM KHẢO TỪ SÁCH:\n' + lesson_content if lesson_content else ''}"
     )
 
-
-async def _stream_agent_response(
-    agent_executor,
-    user_input: str,
-    chat_history: list,
-    student_id: int,
-    image_data: str = ""
-) -> AsyncIterator[str]:
-    """
-    Generator async: yield từng chunk dữ liệu về client theo chuẩn SSE.
-    Sử dụng LangGraph astream_events API (LangChain 1.x compatible).
-    """
-    from langchain_core.messages import HumanMessage as HMsg, AIMessage as AMsg
-
-    def _format_sse(data: dict) -> str:
-        return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
-
-    # Build messages list for LangGraph
-    # Handle multimodal image if exists
-    final_content = [{"type": "text", "text": user_input}]
-    if image_data:
-        # Prepend appropriate mime type if only base64 string is sent
-        if not image_data.startswith("data:"):
-            # assuming jpeg if no mime is passed
-            image_data = f"data:image/jpeg;base64,{image_data}"
-        final_content.append({
-            "type": "image_url",
-            "image_url": {"url": image_data}
-        })
-
-    messages = list(chat_history) + [HMsg(content=final_content)]
-
     try:
-        async for event in agent_executor.astream_events(
-            {"messages": messages},
-            version="v2",
-            config={"metadata": {"student_id": student_id}},
-        ):
-            event_type = event.get("event", "")
+        # Ép mô hình trả về đúng cấu trúc QuizResponse
+        structured_llm = llm.with_structured_output(QuizResponse)
+        result = await asyncio.to_thread(structured_llm.invoke, prompt_text)
+        
+        # Sử dụng model_dump() (Pydantic v2) để đảm bảo JSON serializable
+        questions_list = []
+        for q in result.questions:
+            questions_list.append({
+                "question": q.question,
+                "options": q.options,
+                "correct_index": q.correct_index,
+                "explanation": q.explanation
+            })
+            
+        return {"questions": questions_list, "count": len(questions_list)}
+    except Exception as e:
+        print(f"❌ [Quiz Structured Error]: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
-            # Stream tokens from the LLM
-            if event_type == "on_chat_model_stream":
-                chunk = event.get("data", {}).get("chunk", {})
-                content = getattr(chunk, "content", "") or ""
-                
-                # Gemini sometimes returns chunk.content as a list of dicts instead of a raw string
-                if isinstance(content, list):
-                    text_parts = [str(p.get("text", "")) for p in content if isinstance(p, dict) and "text" in p]
-                    content = "".join(text_parts)
-                elif not isinstance(content, str):
-                    content = str(content)
-                    
-                if content:
-                    yield _format_sse({"type": "token", "content": content})
+class ExtractTocRequest(BaseModel):
+    pdf_path: str = Field(..., description="Đường dẫn file PDF trong container")
 
-            # Notify frontend when a tool is being called
-            elif event_type == "on_tool_start":
-                tool_name = event.get("name", "")
-                tool_display = {
-                    "get_lesson_content": "📚 Đang tìm kiếm trong Sách Giáo Khoa...",
-                    "check_student_progress": "📊 Đang kiểm tra tiến độ học tập...",
-                    "generate_quick_quiz": "📝 Đang soạn bài kiểm tra nhanh...",
-                }.get(tool_name, f"🔧 Đang xử lý ({tool_name})...")
-                yield _format_sse({"type": "tool_start", "content": tool_display})
+@app.post("/api/v1/extract-toc")
+async def extract_toc_endpoint(request: ExtractTocRequest):
+    try:
+        data = await extract_toc_from_pdf(request.pdf_path)
+        if data is None:
+            raise HTTPException(status_code=400, detail="Không thể trích xuất mục lục.")
+        return {"status": "success", "chapters": data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-        # Signal end of stream
-        yield _format_sse({"type": "done", "content": ""})
+class ExtractPagesRequest(BaseModel):
+    pdf_path: str = Field(..., description="Đường dẫn file PDF")
+    start_page: int
+    end_page: int
 
-    except asyncio.CancelledError:
-        pass
-    except Exception as exc:
-        error_msg = str(exc)
-        print(f"❌ [AI Service] Lỗi trong Agentic Loop: {error_msg}")
-        yield _format_sse({
-            "type": "error",
-            "content": f"Gia sư AI gặp sự cố kỹ thuật: {error_msg}. Vui lòng thử lại!"
-        })
-        yield _format_sse({"type": "done", "content": ""})
-
+@app.post("/api/v1/extract-pages")
+async def extract_pages_endpoint(request: ExtractPagesRequest):
+    try:
+        content = await extract_pages_content(request.pdf_path, request.start_page, request.end_page)
+        if content is None:
+            raise HTTPException(status_code=400, detail="Không thể đọc được trang sách.")
+        return {"status": "success", "content": content}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        "main:app",
-        host="0.0.0.0",
-        port=8001,
-        reload=True,
-        log_level="info"
-    )
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)

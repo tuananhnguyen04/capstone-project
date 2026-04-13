@@ -62,8 +62,14 @@ infrastructure/gcp/service_account.json
 
 # Log files
 *.log
+backend_logs.txt
 frontend_logs.txt
 
+# Temp/Draft files
+api_response.json
+temp_ssr.html
+*.tmp
 
 # AI service secrets
 ai_service/*.json
+!ai_service/credentials.json

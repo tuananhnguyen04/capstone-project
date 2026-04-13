@@ -1,20 +1,19 @@
 <!-- ===== ANNOUNCEMENT BAR ===== -->
-<div class="announcement-bar">
+<div class="announcement-bar animate-in">
   <span>🎓 AI Tutor — Nền tảng học tập thông minh dành cho học sinh THPT.
     <a href="#">Bắt đầu lộ trình ngay hôm nay!</a>
   </span>
 </div>
 
 <!-- ===== PRIMARY NAVBAR ===== -->
-<nav class="navbar">
+<nav class="navbar animate-in" style="animation-delay: 0.1s">
   <div class="nav-container">
     <div class="logo">
       <i class="fas fa-graduation-cap"></i> AI Tutor
     </div>
     <div class="nav-links">
-      <a href="#" class="active">Học tập</a>
-      <a href="#">Khám phá</a>
-      <a href="#">Cộng đồng</a>
+      <a routerLink="/dashboard" class="active">Học tập</a>
+      <a routerLink="/explore">Khám phá</a>
       <a (click)="onQuizSelect()">Luyện tập AI</a>
       <a href="#" class="insider"><i class="fas fa-star"></i> Học cùng AI</a>
     </div>
@@ -22,37 +21,18 @@
       <button class="btn-tool" title="Thông báo"><i class="fas fa-bell"></i></button>
       <div class="points-badge"><i class="fas fa-fire"></i> {{streak}}</div>
       <div class="user-avatar-small" routerLink="/profile">
-        <img src="https://ui-avatars.com/api/?name={{userName}}&background=5C57D9&color=fff" alt="Avatar">
+        <img src="https://ui-avatars.com/api/?name={{userName}}&background=6366f1&color=fff" alt="Avatar">
       </div>
     </div>
   </div>
 </nav>
 
-<!-- ===== SECONDARY USER BAR ===== -->
-<div class="secondary-nav">
-  <div class="nav-container">
-    <div class="user-brief" routerLink="/profile">
-      <img src="https://ui-avatars.com/api/?name={{userName}}&background=5C57D9&color=fff" alt="Avatar">
-      <div class="user-names">
-        <span class="full-name">{{userName}}</span>
-        <span class="handle">@{{userName | lowercase}}</span>
-      </div>
-    </div>
-    <div class="user-actions">
-      <div class="track-link">
-        <i class="fas fa-map-signs"></i>
-        <span>Hãy chọn lớp và bắt đầu học tập ngay!</span>
-        <i class="fas fa-chevron-right"></i>
-      </div>
-    </div>
-  </div>
-</div>
 
 <!-- ===== MAIN WRAPPER ===== -->
 <div class="exercism-wrapper">
 
   <!-- Welcome Hero -->
-  <section class="welcome-banner">
+  <section class="welcome-banner animate-in" style="animation-delay: 0.3s">
     <div class="welcome-icon"><i class="fas fa-robot"></i></div>
     <div class="welcome-text">
       <h1>Chào mừng trở lại, {{userName}}!</h1>
@@ -61,7 +41,7 @@
   </section>
 
   <!-- ===== QUICK-START CARDS ===== -->
-  <section class="quick-start-section">
+  <section class="quick-start-section animate-in" style="animation-delay: 0.4s">
     <h2>Bắt đầu từ đâu đây...</h2>
     <div class="quick-start-grid">
       <div class="quick-card" (click)="selectGrade(10)">
@@ -76,15 +56,11 @@
         <div class="card-icon"><span class="qi orange"><i class="fas fa-clipboard-check"></i></span></div>
         <h3>Luyện tập AI từ sách giáo khoa</h3>
       </div>
-      <div class="quick-card">
-        <div class="card-icon"><span class="qi green"><i class="fas fa-users"></i></span></div>
-        <h3>Tham gia cộng đồng học sinh toàn quốc</h3>
-      </div>
     </div>
   </section>
 
   <!-- ===== TRACKS BROWSER (SUBJECTS) ===== -->
-  <section class="tracks-section">
+  <section class="tracks-section animate-in" style="animation-delay: 0.5s">
     <div class="tracks-header">
       <div class="tracks-title-group">
         <h2>Môn học</h2>
@@ -106,7 +82,7 @@
 
     <!-- Subject Cards Grid -->
     <div class="tracks-grid">
-      <div class="track-item" *ngFor="let subject of filteredSubjects" (click)="onSubjectSelect(subject)">
+      <div class="track-item animate-in" *ngFor="let subject of filteredSubjects" (click)="onSubjectSelect(subject)">
         <div class="track-hex-icon" [style.background]="getIconBg(subject.name)">
           <i [class]="getIcon(subject.name)"></i>
         </div>
@@ -124,11 +100,11 @@
   </section>
 
   <!-- ===== MAIN CONTENT GRID (Community + Sidebar) ===== -->
-  <div class="dashboard-main-grid">
+  <div class="dashboard-main-grid animate-in" style="animation-delay: 0.6s">
     <!-- Left: Community Posts -->
     <div class="left-col">
       <section class="section-container">
-        <h2>Thông báo & Cộng đồng</h2>
+        <h2>Thông báo quan trọng</h2>
         <div class="community-posts">
           <div class="post-card">
             <div class="post-thumb blue-thumb"><i class="fas fa-bullhorn"></i></div>
@@ -142,13 +118,6 @@
             <div class="post-info">
               <h4>Tính năng mới: Quiz theo từng chương sách giáo khoa!</h4>
               <p>AI Tutor · 1 tuần trước</p>
-            </div>
-          </div>
-          <div class="post-card">
-            <div class="post-thumb green-thumb"><i class="fas fa-users"></i></div>
-            <div class="post-info">
-              <h4>Tham gia nhóm học tập với học sinh cùng lớp trên toàn quốc</h4>
-              <p>Cộng đồng · 2 tuần trước</p>
             </div>
           </div>
         </div>

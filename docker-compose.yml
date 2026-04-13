@@ -85,6 +85,7 @@ services:
       - "8001:8001"
     volumes:
       - ./ai_service:/app
+      - ./backend/media:/app/media
     depends_on:
       - backend
       - redis

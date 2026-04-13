@@ -71,3 +71,30 @@ class SaveChatPairView(APIView):
             return Response({"error": f"Lỗi lưu dữ liệu: {e}"}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({"status": "saved"}, status=status.HTTP_201_CREATED)
+
+
+class ClearHistoryView(APIView):
+    """
+    Xóa toàn bộ lịch sử chat của user với một subject cụ thể.
+    POST /api/chat/clear/
+    Body: { "subject_id": 1 }
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        subject_id = request.data.get('subject_id')
+        if not subject_id:
+            return Response(
+                {"error": "subject_id là bắt buộc."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        deleted_count, _ = Message.objects.filter(
+            user=request.user,
+            subject_id=subject_id
+        ).delete()
+
+        return Response({
+            "status": "cleared",
+            "deleted_count": deleted_count
+        }, status=status.HTTP_200_OK)

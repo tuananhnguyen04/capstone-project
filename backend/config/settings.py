@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'apps.curriculum',
     'apps.quiz',
     'apps.subjects',
+    'apps.gamification',
 ]
 
 # Middleware xử lý Request
@@ -79,7 +80,8 @@ DATABASES = {
         'HOST': os.environ.get('DB_HOST', 'db'),
         'PORT': os.environ.get('DB_PORT', '3306'),
         'OPTIONS': {
-            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            'charset': 'utf8mb4',
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES', NAMES 'utf8mb4' COLLATE 'utf8mb4_unicode_ci'",
         },
     }
 }
@@ -134,4 +136,7 @@ SIMPLE_JWT = {
     'ROTATE_REFRESH_TOKENS': False,
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
-}
+}
+
+# AI Service Key
+AI_SERVICE_KEY = os.environ.get('AI_SERVICE_KEY', 'dev-ai-key-edututor-2024')

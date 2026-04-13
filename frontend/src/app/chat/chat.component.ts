@@ -19,6 +19,7 @@ export interface ChatMessage {
   content: string;
   imageUrl?: string; // Multi-modal image support
   safeHtml?: SafeHtml;
+  statusText?: string; // Streaming status indicator
   created_at?: string;
 }
 
@@ -43,6 +44,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   currentSafePdfUrl: SafeUrl | null = null; // [FIX] Store sanitized URL to prevent reloading on typing
 
   isLoading: boolean = false;
+  showDeleteModal: boolean = false; // [NEW] Flag for premium deletion modal
   attachedImage: string | null = null; // Stores Base64 string for preview & send
   private shouldScroll = false;
   private renderTimer: any; // Debounce timer for Markdown render
@@ -51,6 +53,38 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   errorLoading: boolean = false; // Flag for fetch errors
   debugMessage: string = ''; // Chứa lỗi runtime để in thẳng lên màn hình
 
+  isSidebarVisible: boolean = true;
+  isBookPanelOpen: boolean = false;
+  isToolsMenuOpen: boolean = false;
+
+  toggleSidebar(): void {
+    this.isSidebarVisible = !this.isSidebarVisible;
+    this.cdr.detectChanges();
+  }
+
+  toggleBookPanel(): void {
+    this.isBookPanelOpen = !this.isBookPanelOpen;
+    if (this.isBookPanelOpen) {
+      this.isSidebarVisible = false;
+    } else {
+      this.isSidebarVisible = true;
+    }
+    this.cdr.detectChanges();
+  }
+
+  toggleToolsMenu(): void {
+    this.isToolsMenuOpen = !this.isToolsMenuOpen;
+    this.cdr.detectChanges();
+  }
+
+  closeToolsMenu(): void {
+    this.isToolsMenuOpen = false;
+  }
+
+  startNewChat(): void {
+    this.messages = [];
+    this.cdr.detectChanges();
+  }
 
 
   // Getter trả về number cho routerLink '/quiz-practice' — tránh lỗi TS2345 trong template
@@ -340,22 +374,28 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     ).subscribe({
       next: (event: any) => {
         if (event.type === 'token') {
+          // Clear status indicator once real content arrives
+          if (assistantMsg.statusText) assistantMsg.statusText = undefined;
           assistantMsg.content += event.content;
           
           clearTimeout(this.renderTimer);
           this.renderTimer = setTimeout(() => {
-            // [FEAT] Skip KaTeX during streaming to avoid partial/broken formula rendering
             assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, true);
             this.shouldScroll = true;
             this.cdr.detectChanges();
           }, 30);
         } else if (event.type === 'tool_start') {
-          // Show a temporary "thinking" message while tool executes
-          if (!assistantMsg.content) {
-            assistantMsg.content = `_${event.content}_`;
-            assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, false);
-            this.cdr.detectChanges();
-          }
+          // Show human-readable status chip instead of writing to content
+          const toolLabels: Record<string, string> = {
+            'search_agent_builder':  '🔍 Đang tra cứu sách giáo khoa...',
+            'read_textbook_page':    '📖 Đang đọc trang sách...',
+            'generate_quick_quiz':   '✏️ Đang soạn bài tập...',
+            'check_student_progress':'📊 Đang kiểm tra tiến độ...',
+          };
+          const raw = event.content?.replace('Đang xử lý: ', '').replace('...', '').trim();
+          assistantMsg.statusText = toolLabels[raw] || `⚙️ ${event.content}`;
+          this.shouldScroll = true;
+          this.cdr.detectChanges();
         } else if (event.type === 'error') {
           assistantMsg.content = `❌ Lỗi: ${event.content}`;
           assistantMsg.safeHtml = this.parseMarkdown(assistantMsg.content, false);
@@ -403,7 +443,31 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   }
 
   clearChat(): void {
-    this.messages = [];
+    if (this.messages.length === 0) return;
+    this.showDeleteModal = true;
+  }
+
+  confirmDelete(): void {
+    if (!this.subject) return;
+
+    this.chatService.clearChatHistory(this.subject.id).subscribe({
+      next: () => {
+        this.messages = [];
+        this.showDeleteModal = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Failed to clear chat history', err);
+        // Fallback local clear if backend fails
+        this.messages = [];
+        this.showDeleteModal = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  cancelDelete(): void {
+    this.showDeleteModal = false;
   }
 
   onFileSelected(event: any): void {
@@ -415,6 +479,25 @@ export class ChatComponent implements OnInit, AfterViewChecked {
         this.cdr.detectChanges();
       };
       reader.readAsDataURL(file);
+    }
+  }
+
+  onPaste(event: ClipboardEvent): void {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image') !== -1) {
+        const file = items[i].getAsFile();
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            this.attachedImage = reader.result as string;
+            this.cdr.detectChanges();
+          };
+          reader.readAsDataURL(file);
+        }
+      }
     }
   }
 

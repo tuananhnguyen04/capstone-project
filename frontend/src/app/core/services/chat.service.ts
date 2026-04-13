@@ -110,6 +110,10 @@ export class ChatService {
     return this.http.get<ChatMessage[]>(`${this.djangoUrl}/history/?subject_id=${subjectId}`);
   }
 
+  clearChatHistory(subjectId: number): Observable<any> {
+    return this.http.post(`${this.djangoUrl}/clear/`, { subject_id: subjectId });
+  }
+
   // Legacy fallback
   sendMessage(message: ChatMessage): Observable<ChatMessage> {
     return this.http.post<ChatMessage>(`${this.djangoUrl}/send/`, message);
