@@ -44,9 +44,20 @@ def search_agent_builder(query: str) -> str:
         
         results = []
         for res in response.results:
-            content = res.document.derived_struct_data.get("extractive_answers", [])
-            snippets = [ans.get("content", "") for ans in content]
-            if snippets: results.append(snippets[0])
+            doc = res.document
+            struct_data = doc.derived_struct_data
+            
+            # Extract basic info
+            title = struct_data.get("title", "Sách giáo khoa")
+            link = struct_data.get("link", "")
+            
+            # Extract snippets and page numbers
+            answers = struct_data.get("extractive_answers", [])
+            for ans in answers:
+                content = ans.get("content", "")
+                page = ans.get("pageNumber", "N/A")
+                if content:
+                    results.append(f"[NGUỒN: {title}, TRANG: {page}]\n{content}\n(Liên kết: {link})")
             
         if not results: return f"Không tìm thấy tài liệu cho '{query}'."
         return "\n\n---\n\n".join(results[:3])
@@ -101,19 +112,27 @@ async def read_textbook_page(page_number: int, subject: str = "Ly", grade_level:
     
     pdf_file = str(matches[0])
     
-    # 2. Logic Offset
+    # 2. Logic Offset - Lấy từ Backend Django thay vì file JSON tĩnh
+    offset = 0
     try:
-        import json
-        metadata_path = Path(__file__).parent / "books_metadata.json"
-        with open(metadata_path, "r", encoding="utf-8") as f:
-            metadata = json.load(f)
-            offset = metadata.get(f"{prefix}_{grade_level}", {"offset": 0}).get("offset", 0)
-    except: offset = 0
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            # Tìm subject tương ứng để lấy page_offset
+            resp = await client.get(f"{DJANGO_BACKEND_URL}/api/subjects/", params={"name": subject, "grade_level": grade_level})
+            if resp.status_code == 200:
+                subjects = resp.json()
+                if subjects and len(subjects) > 0:
+                    offset = subjects[0].get("page_offset", 0)
+    except Exception as e:
+        print(f"⚠️ Không thể lấy offset từ backend: {e}")
 
     idx = page_number + offset - 1
     try:
         content = await extract_pages_content(pdf_file, idx, idx, fast_mode=True)
-        return f"=== NỘI DUNG SÁCH {subject.upper()} LỚP {grade_level} (Trang {page_number}) ===\n{content}"
+        return (
+            f"=== NỘI DUNG SÁCH {subject.upper()} LỚP {grade_level} (Trang in: {page_number}, Trang PDF: {idx + 1}) ===\n"
+            f"{content}\n"
+            f"[NGUỒN: {subject} Lớp {grade_level}, TRANG: {page_number}]"
+        )
     except Exception as e: return f"Lỗi đọc trang PDF: {e}"
 
 ALL_TOOLS = [search_agent_builder, check_student_progress, generate_quick_quiz, read_textbook_page, python_calculator]

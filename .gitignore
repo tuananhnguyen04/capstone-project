@@ -70,7 +70,14 @@ api_response.json
 temp_ssr.html
 *.tmp
 
+# Angular
+.angular/
+
+# Testing
+.pytest_cache/
+
 # AI service secrets
+ai_service/scratch/
 ai_service/*.json
 *.json
 credentials.json

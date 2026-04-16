@@ -25,4 +25,4 @@ class SubjectSerializer(serializers.ModelSerializer):
     documents = SubjectDocumentSerializer(many=True, read_only=True)
     class Meta:
         model = Subject
-        fields = ['id', 'name', 'grade_level', 'description', 'icon_url', 'chapters', 'documents']
+        fields = ['id', 'name', 'grade_level', 'description', 'icon_url', 'page_offset', 'chapters', 'documents']

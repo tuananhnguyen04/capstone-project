@@ -9,7 +9,12 @@ User = get_user_model()
 
 class DailyQuestView(generics.GenericAPIView):
     serializer_class = DailyQuestSerializer
-    permission_classes = [permissions.IsAuthenticated]
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            # Allow server-to-server calls for quest generation
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
 
     def get(self, request):
         today = date.today()

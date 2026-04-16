@@ -18,6 +18,7 @@ export interface Subject {
   description: string;
   icon_url: string;
   grade_level?: number; 
+  page_offset?: number;
   documents?: TeacherDocument[];
 }
 

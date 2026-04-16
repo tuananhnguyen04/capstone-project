@@ -3,7 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml, SafeUrl } from '@angular/platform-browser';
-import { ChatService } from '../core/services/chat.service';
+import { ChatService, ChatThread } from '../core/services/chat.service';
 import { SubjectService, Subject, TeacherDocument } from '../core/services/subject.service';
 import { AuthService } from '../core/services/auth.service';
 import { marked } from 'marked';
@@ -14,12 +14,13 @@ declare const mermaid: any;
 
 export interface ChatMessage {
   id?: number;
-  subject: number;
+  subject?: number | null;
   role: 'user' | 'assistant';
   content: string;
   imageUrl?: string; // Multi-modal image support
   safeHtml?: SafeHtml;
   statusText?: string; // Streaming status indicator
+  citations?: any[]; // [NEW] Danh sách trích dẫn RAG
   created_at?: string;
 }
 
@@ -42,6 +43,9 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   selectedDocument: TeacherDocument | null = null;
   showPdf: boolean = false; // [FIX] Lazy load PDF
   currentSafePdfUrl: SafeUrl | null = null; // [FIX] Store sanitized URL to prevent reloading on typing
+
+  threads: ChatThread[] = [];
+  currentThreadId: string | null = null;
 
   isLoading: boolean = false;
   showDeleteModal: boolean = false; // [NEW] Flag for premium deletion modal
@@ -83,7 +87,38 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
   startNewChat(): void {
     this.messages = [];
+    this.currentThreadId = null;
     this.cdr.detectChanges();
+  }
+
+  selectThread(threadId: string): void {
+    if (this.currentThreadId === threadId) return;
+    this.currentThreadId = threadId;
+    this.isLoading = false;
+    this.messages = [];
+    
+    this.chatService.getChatHistory(threadId).subscribe({
+      next: (history: ChatMessage[]) => {
+        this.messages = history.map(m => ({
+          ...m,
+          safeHtml: this.parseMarkdown(m.content, false)
+        }));
+        this.shouldScroll = true;
+        this.cdr.detectChanges();
+        setTimeout(() => this._renderMermaid(), 100);
+      },
+      error: (err) => console.error('Failed to load chat history', err)
+    });
+  }
+
+  loadThreads(): void {
+    this.chatService.getThreads().subscribe({
+      next: (res) => {
+        this.threads = res;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Failed to load threads', err)
+    });
   }
 
 
@@ -117,6 +152,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
         this.cdr.detectChanges();
       }
     });
+    this.loadThreads();
   }
 
   ngAfterViewChecked() {
@@ -230,28 +266,11 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   }
 
   private _loadHistoryAndFocus(): void {
-    this.messages = [];
-    this.isLoading = false;
-
-    // [FIX #1] Load history from Django when switching context
-    if (this.subject) {
-      this.chatService.getChatHistory(this.subject.id).subscribe({
-        next: (history: ChatMessage[]) => {
-          this.messages = history.map(m => ({
-            ...m,
-            safeHtml: this.parseMarkdown(m.content, false) // Render Math
-          }));
-          this.shouldScroll = true;
-          this.cdr.detectChanges();
-          
-          // Render Mermaid only after history is in DOM
-          setTimeout(() => {
-            this._renderMermaid();
-          }, 100);
-        },
-        error: (err) => console.error('Failed to load chat history', err)
-      });
+    // If not using a specific thread, just start new chat
+    if (!this.currentThreadId) {
+      this.messages = [];
     }
+    this.isLoading = false;
 
     setTimeout(() => {
       this.messageInput?.nativeElement?.focus();
@@ -370,7 +389,8 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       this.authService.getUserId() || 1, // Lấy ID động từ AuthService, fallback về 1
       this.subject.name,
       historyForApi,
-      imgData || undefined
+      imgData || undefined,
+      this.currentThreadId
     ).subscribe({
       next: (event: any) => {
         if (event.type === 'token') {
@@ -420,12 +440,26 @@ export class ChatComponent implements OnInit, AfterViewChecked {
             this.chatService.saveChatPair(
               this.subject.id,
               text, // The original user message text
-              assistantMsg.content // The full AI response content
+              assistantMsg.content, // The full AI response content
+              this.currentThreadId,
+              assistantMsg.citations || [] // [NEW] Lưu trích dẫn
             ).subscribe({
-              next: () => console.log('Chat history persisted to Django'),
+              next: (res) => {
+                 this.currentThreadId = res.thread_id;
+                 this.loadThreads();
+              },
               error: (err) => console.error('Failed to persist chat history', err)
             });
           }
+        } else if (event.type === 'citations') {
+          // [FEAT] Nhận trích dẫn từ AI Service
+          assistantMsg.citations = event.content;
+          
+          // PDF Pre-loading: Nếu có trích dẫn, hãy đảm bảo Panel PDF sẵn sàng
+          if (assistantMsg.citations && assistantMsg.citations.length > 0) {
+             this._preloadPdf(assistantMsg.citations[0]);
+          }
+          this.cdr.detectChanges();
         }
       },
       error: (err: any) => {
@@ -448,11 +482,13 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   }
 
   confirmDelete(): void {
-    if (!this.subject) return;
+    if (!this.currentThreadId) return;
 
-    this.chatService.clearChatHistory(this.subject.id).subscribe({
+    this.chatService.deleteThread(this.currentThreadId).subscribe({
       next: () => {
         this.messages = [];
+        this.currentThreadId = null;
+        this.loadThreads();
         this.showDeleteModal = false;
         this.cdr.detectChanges();
       },
@@ -509,5 +545,52 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     try {
       this.scrollContainer.nativeElement.scrollTop = this.scrollContainer.nativeElement.scrollHeight;
     } catch (err) { }
+  }
+
+  /**
+   * [NEW] Xem nguồn tài liệu cụ thể
+   */
+  viewSource(citation: any): void {
+    if (!this.subject) return;
+
+    // 1. Tìm tài liệu khớp với tiêu đề trích dẫn
+    const doc = this.subject.documents?.find(d => 
+      citation.title.toLowerCase().includes(d.title.toLowerCase()) || 
+      d.title.toLowerCase().includes(citation.title.toLowerCase())
+    );
+
+    if (doc) {
+      this.selectDocument(doc);
+      // 2. Mở panel & Tự động hiện PDF
+      this.isBookPanelOpen = true;
+      this.isSidebarVisible = false;
+      this.showPdf = true;
+
+      // 3. Nhảy đến trang (PDF Viewer thường hỗ trợ #page=N)
+      const page = citation.page || 1;
+      const offset = this.subject.page_offset || 0;
+      const actualPdfPage = page + offset;
+
+      if (doc.pdf_file) {
+        const baseUrl = doc.pdf_file.split('#')[0];
+        this.currentSafePdfUrl = this.sanitizer.bypassSecurityTrustResourceUrl(`${baseUrl}#page=${actualPdfPage}`);
+      }
+    }
+    this.cdr.detectChanges();
+  }
+
+  /**
+   * [NEW] Tải trước PDF để tăng tốc
+   */
+  private _preloadPdf(citation: any): void {
+    if (!this.subject || this.selectedDocument) return;
+    
+    const doc = this.subject.documents?.find(d => 
+      citation.title.toLowerCase().includes(d.title.toLowerCase())
+    );
+    
+    if (doc && !this.currentSafePdfUrl) {
+       this.currentSafePdfUrl = this.sanitizer.bypassSecurityTrustResourceUrl(doc.pdf_file || '');
+    }
   }
 }

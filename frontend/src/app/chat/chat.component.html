@@ -57,6 +57,24 @@
       <span>Cuộc trò chuyện mới</span>
     </button>
 
+    <!-- Chat History / Threads list -->
+    <ng-container *ngIf="threads.length > 0">
+      <div class="ls-section-label" style="margin-top: 15px;"><span>Lịch sử gần đây</span></div>
+      <nav class="ls-threads" style="max-height: 200px; overflow-y: auto;">
+        <button
+          *ngFor="let thread of threads"
+          class="ls-thread-btn ls-func-btn"
+          [class.active]="currentThreadId === thread.id"
+          (click)="selectThread(thread.id)"
+          [title]="thread.title"
+          style="width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 10px 15px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: var(--text-2); text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
+          <i class="far fa-message"></i>
+          <span class="ls-thread-title" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ thread.title }}</span>
+        </button>
+      </nav>
+      <div class="ls-divider"></div>
+    </ng-container>
+
     <!-- Smart Functions -->
     <div class="ls-section-label"><span>Chức năng AI</span></div>
     <nav class="ls-functions">
@@ -157,6 +175,17 @@
               <span class="status-spinner"></span>{{ msg.statusText }}
             </div>
             <div class="prose-ai" [innerHTML]="msg.safeHtml"></div>
+            
+            <!-- [NEW] Hiển thị trích dẫn (Grounding Chips) -->
+            <div class="citation-container" *ngIf="msg.citations && msg.citations.length > 0">
+              <span class="citation-label">Nguồn tham khảo:</span>
+              <div class="citation-chips">
+                <button *ngFor="let cit of msg.citations" class="citation-chip" (click)="viewSource(cit)" [title]="'Xem trang ' + cit.page">
+                  <i class="fas fa-book"></i>
+                  <span class="cit-text">{{ cit.title }} (Trang {{ cit.page }})</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -274,3 +303,69 @@
     </div>
   </div>
 </div>
+
+<style>
+/* STYLE BỔ SUNG CHO CÁC THẺ TRÍCH DẪN (SOURCE CHIPS) */
+.citation-container {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(var(--primary-rgb), 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.citation-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.citation-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.citation-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(var(--primary-rgb), 0.05);
+  border: 1px solid rgba(var(--primary-rgb), 0.1);
+  padding: 4px 10px;
+  border-radius: 100px;
+  font-size: 12px;
+  color: var(--primary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.citation-chip:hover {
+  background: rgba(var(--primary-rgb), 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(var(--primary-rgb), 0.15);
+  transform: translateY(-1px);
+}
+
+.citation-chip i {
+  font-size: 10px;
+}
+
+.citation-chip .cit-text {
+  font-weight: 500;
+}
+
+/* Hiệu ứng mờ dần cho chip mới xuất hiện */
+.citation-chip {
+  animation: chipFadeIn 0.3s ease forwards;
+}
+
+@keyframes chipFadeIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+</style>

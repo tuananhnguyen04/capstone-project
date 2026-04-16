@@ -70,6 +70,8 @@ async def api_key_middleware(request: Request, call_next):
 
 class ChatRequest(BaseModel):
     message: str
+    thread_id: str = None
+    ai_preferences: str = ""
     chat_history: list = []
     subject_name: str = "Chung" # Thêm để AI biết đang học môn nào
     subject_id: int = None
@@ -91,7 +93,7 @@ async def chat_endpoint(request: ChatRequest):
             
             # Cấu hình bộ nhớ phiên học (Thread ID)
             # Điều này giúp AI nhớ hội thoại mà không cần gửi lại toàn bộ history
-            thread_id = f"user_subject_{request.subject_id or 'default'}"
+            thread_id = request.thread_id or f"user_subject_{request.subject_id or 'default'}"
             config = {"configurable": {"thread_id": thread_id}}
 
             # Chuẩn bị tin nhắn hiện tại
@@ -109,7 +111,8 @@ async def chat_endpoint(request: ChatRequest):
                 {
                     "messages": [current_message], 
                     "subject_name": request.subject_name,
-                    "grade_level": request.grade_level  # TRUYỀN THÊM THÔNG TIN LỚP
+                    "grade_level": request.grade_level,  # TRUYỀN THÊM THÔNG TIN LỚP
+                    "ai_preferences": request.ai_preferences
                 },
                 config=config,
                 version="v1"
@@ -137,6 +140,17 @@ async def chat_endpoint(request: ChatRequest):
                 # 3. Thông báo khi Reviewer đang phản biện (Elite Feature)
                 elif event_type == "on_chain_start" and event.get("name") == "reviewer":
                     yield _format_sse({"type": "tool_start", "content": "🔍 Đang kiểm tra độ chính xác..."})
+
+                # 4. Phát hiện và gửi Trích dẫn (Citations)
+                elif event_type == "on_chain_end" and event.get("name") == "synthesizer":
+                    citations = event.get("data", {}).get("output", {}).get("citations", [])
+                    if citations:
+                        yield _format_sse({"type": "citations", "content": citations})
+                
+                # 5. Thông báo Ý định (Intent) ngay khi Planner hoàn tất
+                elif event_type == "on_chain_end" and event.get("name") == "planner":
+                    intent = event.get("data", {}).get("output", {}).get("intent", "EXPLAIN")
+                    yield _format_sse({"type": "intent", "content": intent})
 
             yield _format_sse({"type": "done", "content": ""})
 

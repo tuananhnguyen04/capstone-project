@@ -16,6 +16,10 @@ class CustomUser(AbstractUser):
     last_quest_date = models.DateField(null=True, blank=True)
     completed_quests = models.JSONField(default=list, blank=True) # Danh sách ID quest đã hoàn thành hôm nay
 
+    # AI & Chat Preferences
+    ai_preferences = models.TextField(blank=True, default="")
+    is_global_history_enabled = models.BooleanField(default=True)
+
     created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 

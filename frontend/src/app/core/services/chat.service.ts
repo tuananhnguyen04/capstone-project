@@ -4,9 +4,19 @@ import { isPlatformBrowser } from '@angular/common';
 import { Observable } from 'rxjs';
 import { getBackendUrl, getAiServiceUrl } from '../utils/api-base.util';
 
+export interface ChatThread {
+  id: string;
+  user?: number;
+  subject: number | null;
+  title: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface ChatMessage {
   id?: number;
-  subject: number;
+  thread?: string; // Thread UUID
+  user?: number;
   role: 'user' | 'assistant';
   content: string;
   created_at?: string;
@@ -33,17 +43,20 @@ export class ChatService {
    * Real-time streaming using Fetch API (SSE compatible)
    * [NOTE] fetch() chỉ chạy trên trình duyệt nên URL của nó luôn là localhost
    */
-  getChatStream(message: string, studentId: number, subject: string, chatHistory: any[], imageData?: string): Observable<any> {
+  getChatStream(message: string, studentId: number, subject: string, chatHistory: any[], imageData?: string, threadId?: string | null): Observable<any> {
     return new Observable(observer => {
       const body: any = {
         message,
         student_id: studentId,
-        subject,
+        subject_name: subject,
         chat_history: chatHistory.map(m => ({ role: m.role, content: m.content }))
       };
       
       if (imageData) {
          body.image_data = imageData;
+      }
+      if (threadId) {
+         body.thread_id = threadId;
       }
 
       // fetch() chạy ở browser, nên dùng localhost trực tiếp
@@ -98,20 +111,31 @@ export class ChatService {
   /**
    * Persist message pair to Django
    */
-  saveChatPair(subjectId: number, userMsg: string, aiMsg: string): Observable<any> {
+  saveChatPair(subjectId: number, userMsg: string, aiMsg: string, threadId: string | null = null, sourceMetadata: any[] = []): Observable<any> {
     return this.http.post(`${this.djangoUrl}/save/`, {
       subject: subjectId,
       user_message: userMsg,
-      ai_response: aiMsg
+      ai_response: aiMsg,
+      thread_id: threadId,
+      source_metadata: sourceMetadata
     });
   }
 
-  getChatHistory(subjectId: number): Observable<ChatMessage[]> {
-    return this.http.get<ChatMessage[]>(`${this.djangoUrl}/history/?subject_id=${subjectId}`);
+  getChatHistory(threadId: string): Observable<ChatMessage[]> {
+    return this.http.get<ChatMessage[]>(`${this.djangoUrl}/history/?thread_id=${threadId}`);
   }
 
-  clearChatHistory(subjectId: number): Observable<any> {
-    return this.http.post(`${this.djangoUrl}/clear/`, { subject_id: subjectId });
+  clearChatHistory(threadId: string): Observable<any> {
+    return this.http.post(`${this.djangoUrl}/clear/`, { thread_id: threadId });
+  }
+
+  // --- THREAD APIS ---
+  getThreads(): Observable<ChatThread[]> {
+    return this.http.get<ChatThread[]>(`${this.djangoUrl}/threads/`);
+  }
+
+  deleteThread(threadId: string): Observable<any> {
+    return this.http.delete(`${this.djangoUrl}/threads/${threadId}/`);
   }
 
   // Legacy fallback

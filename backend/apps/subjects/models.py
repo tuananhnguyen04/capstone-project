@@ -10,6 +10,7 @@ class Subject(models.Model):
     grade_level = models.IntegerField(choices=GRADE_CHOICES, default=12)
     description = models.TextField(blank=True, null=True)
     icon_url = models.TextField(blank=True, null=True)
+    page_offset = models.IntegerField(default=0, help_text="Số trang cần bù để khớp trang in và trang PDF")
 
     class Meta:
         unique_together = ('name', 'grade_level')

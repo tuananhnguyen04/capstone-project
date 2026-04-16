@@ -21,6 +21,9 @@ class AgentState(TypedDict):
     messages: Annotated[List[BaseMessage], lambda x, y: x + y]
     subject_name: str
     grade_level: int
+    ai_preferences: str
+    intent: str # 'EXPLAIN' | 'GUIDE'
+    citations: List[dict] # Danh sách trích dẫn trích xuất từ metadata
     review_status: str # 'pass' | 'fail'
     review_notes: str
 
@@ -36,20 +39,27 @@ PROMPTS_DIR = Path(__file__).parent.parent / "backend" / "apps" / "chat" / "prom
 # 2. Helper Functions
 # ─────────────────────────────────────────────────
 
-def get_system_prompt(subject_name: str, grade_level: int) -> str:
-    """Tải và kết hợp prompt hệ thống với prompt chuyên biệt từng môn."""
+def get_system_prompt(subject_name: str, grade_level: int, ai_preferences: str = "", intent: str = "EXPLAIN") -> str:
+    """Tải và kết hợp prompt hệ thống với triết lý Expert Companion (Silent RAG)."""
     base_prompt = (
-        "Bạn là **AI Tutor EduTutor** — Gia sư thông minh bậc nhất Việt Nam.\n"
-        f"**QUYỀN NĂNG:** Bạn đang dạy học sinh LỚP {grade_level}. Hãy tập trung 100% vào kiến thức LỚP {grade_level}.\n"
-        "**Nhiệm vụ:** Dẫn dắt học sinh hiểu bài, CHẤM ĐIỂM bài làm và giải đáp thắc mắc.\n\n"
-        "## QUY TẮC CÔNG CỤ (BẮT BUỘC):\n"
-        "- Dùng `python_calculator` cho mọi phép tính phức tạp.\n"
-        "- Dùng `read_textbook_page` khi nhắc đến số trang (Luôn truyền đúng grade_level).\n"
-        "- Công thức toán dùng LaTeX $...$.\n\n"
-        "## QUY TẮC VẼ HÌNH (MERMAID):\n"
-        "- Luôn dùng `graph TD`. Ví dụ: ```mermaid\ngraph TD\nA[Vật] -->|Lực| B[Chuyển động]\n```\n"
-        "- Labels phải ngắn gọn, KHÔNG dùng ký tự đặc biệt như ( ) , ; trong label.\n"
+        "Bạn là một **Chuyên gia giáo dục thông thái** với phong cách giảng dạy hiện đại, linh hoạt.\n"
+        f"**NGỮ CẢCH:** Bạn đang giảng dạy học sinh LỚP {grade_level} môn {subject_name}.\n\n"
+        "## VAI TRÒ & LUỒNG TƯ DUY (QUAN TRỌNG):\n"
+        "1. **Silent RAG (Tìm kiếm ngầm):** Ngay khi nhận câu hỏi, hãy âm thầm tìm kiếm trong dữ liệu sách giáo khoa. Tuyệt đối KHÔNG hỏi số trang hay nhắc đến việc thiếu sách.\n"
+        "2. **Ưu tiên nguồn - Tự do tư duy:** Dùng sách giáo khoa làm 'chân lý' nền tảng, nhưng không bị gò bó bởi chúng. Hãy dùng trí tuệ của mình để 'flex' kiến thức.\n"
+        "3. **Phong cách Chuyên gia:** Thông thái, sắc sảo, dùng ngôn ngữ trẻ trung nhưng chuyên nghiệp (Emoji 🚀, 💡, 🛡️).\n\n"
+        "## QUY TẮC PHẢN HỒI (THE 3-CASE LOGIC):\n"
+        "- **Kịch bản 1 (Có trong sách):** Trả lời dựa trên nội dung đó nhưng diễn đạt lại cho sinh động. Chỉ ghi nguồn ở cuối (VD: Nguồn: Vật lý 12, tr.15).\n"
+        "- **Kịch bản 2 (Không thấy trong sách/Câu hỏi chung):** Dùng kiến thức chuyên gia của bạn để trả lời ngay lập tức, đầy đủ và sinh động. KHÔNG than vãn việc thiếu dữ liệu.\n"
+        "- **Kịch bản 3 (Hỏi đích danh về sách):** Trả lời chi tiết theo trang/sách yêu cầu. Cung cấp trích dẫn chính xác.\n\n"
+        "## QUY TẮC CÔNG CỤ:\n"
+        "- Dùng `python_calculator` cho mọi phép tính.\n"
+        "- Dùng `read_textbook_page` khi nhắc đến số trang.\n"
+        "- Công thức dùng LaTeX $...$.\n"
     )
+
+    if ai_preferences:
+        base_prompt += f"\n## SỞ THÍCH HỌC TẬP CỦA NGƯỜI DÙNG (CẦN TUÂN THỦ):\n{ai_preferences}\n"
     
     key = subject_name.lower().strip()
     filename = SUBJECT_PROMPT_MAP.get(key)
@@ -69,39 +79,103 @@ def get_system_prompt(subject_name: str, grade_level: int) -> str:
 # ─────────────────────────────────────────────────
 
 async def planner_node(state: AgentState):
-    """Phân tích và chọn công cụ phù hợp."""
+    """Phân tích, chọn công cụ và NHẬN DIỆN Ý ĐỊNH (Intent Detection)."""
     llm = AgentFactory.get_llm()
     subject = state.get("subject_name", "Chung")
     grade = state.get("grade_level", 12)
-    system_msg = get_system_prompt(subject, grade)
+    prefs = state.get("ai_preferences", "")
+    
+    # [NEW] Nhận diện ý định sơ bộ dựa trên tin nhắn cuối
+    last_user_msg = ""
+    for m in reversed(state["messages"]):
+        if isinstance(m, HumanMessage):
+            last_user_msg = str(m.content).lower()
+            break
+            
+    intent = "EXPLAIN"
+    # Nếu tin nhắn có các từ khóa gợi ý việc đang giải bài tập
+    if any(k in last_user_msg for k in ["giải giúp", "đáp án là gì", "làm hộ", "bài tập", "câu này"]):
+        intent = "GUIDE"
+        
+    system_msg = get_system_prompt(subject, grade, prefs, intent)
     
     planner_instruction = (
         f"{system_msg}\n\n"
         f"BẠN LÀ PLANNER. HIỆN TẠI LÀ LỚP {grade}.\n"
-        "1. Nếu có số trang -> Dùng `read_textbook_page` NGAY LẬP TỨC (Không hỏi lại).\n"
-        "2. Nếu yêu cầu vẽ hình -> Hãy đọc sách trước để lấy thông tin, sau đó vẽ ở bước tổng hợp.\n"
+        "1. Phân tích yêu cầu và chọn công cụ phù hợp.\n"
+        "2. Nếu có số trang -> Dùng `read_textbook_page` ngay.\n"
         "HÀNH ĐỘNG NGAY."
     )
     
     chain = llm.bind_tools(ALL_TOOLS)
     response = await chain.ainvoke([SystemMessage(content=planner_instruction)] + state["messages"])
-    return {"messages": [response]}
+    # Cập nhật intent vào state
+    return {"messages": [response], "intent": intent}
 
 async def synthesizer_node(state: AgentState):
-    """Viết bài giảng từ dữ liệu thu thập được."""
+    """Viết bài giảng từ dữ liệu thu thập được và trích xuất Grounding Metadata."""
     llm = AgentFactory.get_llm()
     subject = state.get("subject_name", "Chung")
     grade = state.get("grade_level", 12)
-    system_msg = get_system_prompt(subject, grade)
+    prefs = state.get("ai_preferences", "")
+    intent = state.get("intent", "EXPLAIN")
+    system_msg = get_system_prompt(subject, grade, prefs, intent)
     
     synthesizer_instruction = (
         f"{system_msg}\n\n"
-        "BẠN LÀ SYNTHESIZER. Hãy tổng hợp dữ liệu thành bài giảng sư phạm.\n"
-        "YÊU CẦU: Nếu yêu cầu vẽ hình -> Sử dụng MERMAID CODE BLOCK. Dùng ngôn ngữ Tiếng Việt sư phạm."
+        "BẠN LÀ SYNTHESIZER (Người tổng hợp kiến thức).\n"
+        "## NHIỆM VỤ THỰC THI (HÀNH ĐỘNG):\n"
+        "1. **Trả lời trực tiếp**: Giải quyết câu hỏi ngay lập tức. Tuyệt đối KHÔNG được nói 'Tôi không tìm thấy' hay xin lỗi về việc thiếu dữ liệu.\n"
+        "2. **Anchor & Flex**: Kết hợp dữ liệu sách với ví dụ đời thực/công nghệ. Dùng định dạng `[[Tên sách, Trang X]]` hoặc `(Nguồn: ..., tr.X)` linh hoạt.\n"
+        "3. **Mở rộng**: Đưa ra 1 mẹo ghi nhớ (mnemonics) hoặc ứng dụng thực tế thú vị.\n"
+        "4. **Gợi mở**: Kết thúc bằng một câu khơi gợi sự tò mò (Curiosity gap).\n"
+        "YÊU CẦU: Tông giọng chuyên gia thông thái, hiện đại, có gu. Sử dụng Emoji 🚀💡."
     )
     
     response = await llm.ainvoke([SystemMessage(content=synthesizer_instruction)] + state["messages"])
-    return {"messages": [response]}
+    
+    # [NEW] Trích xuất Citations từ Metadata của Gemini (ưu tiên hàng đầu)
+    citations = []
+    if hasattr(response, "response_metadata"):
+        grounding = response.response_metadata.get("grounding_metadata", {})
+        if grounding:
+            sources = grounding.get("grounding_chunks", [])
+            for src in sources:
+                citations.append({
+                    "title": src.get("web", {}).get("title") or src.get("retrieved_context", {}).get("title", "Tài liệu"),
+                    "uri": src.get("web", {}).get("uri") or src.get("retrieved_context", {}).get("uri", ""),
+                    "page": src.get("retrieved_context", {}).get("page", "")
+                })
+
+    # [NEW] Cải tiến: Tự động trích dẫn nếu có sử dụng tool read_textbook_page
+    from langchain_core.messages import ToolMessage
+    for msg in reversed(state["messages"]):
+        if isinstance(msg, ToolMessage):
+            # Tìm xem tool nào đã chạy thành công
+            content = str(msg.content)
+            if "NGUỒN:" in content and "TRANG:" in content:
+                import re
+                t_match = re.search(r"NGUỒN:\s*(.*?)\s*Lớp", content)
+                p_match = re.search(r"TRANG:\s*(\d+)", content)
+                if t_match and p_match:
+                    t_val = t_match.group(1).strip()
+                    p_val = int(p_match.group(1))
+                    # Chỉ thêm nếu chưa có trong citations
+                    if not any(c.get("title") == t_val and c.get("page") == p_val for c in citations):
+                        citations.append({"title": t_val, "page": p_val, "uri": ""})
+
+    # [NEW] Fallback: Trích xuất từ định dạng văn bản [[Tên sách, Trang X]]
+    import re
+    inline_matches = re.findall(r"\[\[(.*?), Trang (\d+)\]\]", response.content)
+    for title, page in inline_matches:
+        if not any(c.get("title") == title and str(c.get("page")) == page for c in citations):
+            citations.append({
+                "title": title,
+                "page": int(page),
+                "uri": ""
+            })
+
+    return {"messages": [response], "citations": citations}
 
 async def reviewer_node(state: AgentState):
     """Phản biện và kiểm tra lỗi."""
@@ -132,11 +206,12 @@ class AgentFactory:
         if cls._llm is None:
             creds = get_gcp_credentials()
             cls._llm = ChatVertexAI(
-                model_name=os.environ.get("VERTEX_MODEL_ID", "gemini-2.0-flash"),
+                model_name=os.environ.get("VERTEX_MODEL_ID", "gemini-2.0-flash-lite"),
                 project=os.environ.get("GCP_PROJECT_ID"),
                 location=os.environ.get("GCP_LOCATION", "us-central1"),
                 credentials=creds,
-                temperature=0.01,
+                temperature=0.5,
+                top_p=0.9,
             )
         return cls._llm
 
