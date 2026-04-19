@@ -25,16 +25,23 @@ SUBJECT_MAP = {
 }
 
 def import_textbooks():
-    if not os.path.exists(SOURCE_DIR):
-        print(f"❌ Error: Thư mục {SOURCE_DIR} không tồn tại.")
+    # Kiểm tra nguồn cấp file
+    if os.path.exists(SOURCE_DIR):
+        current_source = SOURCE_DIR
+        print(f"📂 Sử dụng nguyên liệu từ: {SOURCE_DIR}")
+    elif os.path.exists(TARGET_DIR):
+        current_source = TARGET_DIR
+        print(f"📂 SOURCE_DIR không thấy, sử dụng file có sẵn trong: {TARGET_DIR}")
+    else:
+        print(f"❌ Error: Không tìm thấy nguồn file PDF ({SOURCE_DIR} hoặc {TARGET_DIR}).")
         return
 
     if not os.path.exists(TARGET_DIR):
         os.makedirs(TARGET_DIR, exist_ok=True)
         print(f"📁 Đã tạo thư mục đích: {TARGET_DIR}")
 
-    files = sorted(os.listdir(SOURCE_DIR))
-    print(f"🔍 Tìm thấy {len(files)} tệp trong {SOURCE_DIR}")
+    files = sorted(os.listdir(current_source))
+    print(f"🔍 Tìm thấy {len(files)} tệp trong {current_source}")
 
     success_count = 0
     fail_count = 0
@@ -94,7 +101,7 @@ def import_textbooks():
 
             # 1. Trích xuất nội dung văn bản (Content)
             print(f"   ⛏️ Đang trích xuất văn bản (có thể mất thời gian)...")
-            reader = PdfReader(os.path.join(SOURCE_DIR, filename))
+            reader = PdfReader(os.path.join(current_source, filename))
             full_text = ""
             for i, page in enumerate(reader.pages):
                 text = page.extract_text()
@@ -106,9 +113,11 @@ def import_textbooks():
             if not full_text.strip():
                 print(f"   ⚠️ Cảnh báo: Không trích xuất được văn bản từ {filename}. Nội dung sẽ bị trống.")
 
-            # 2. Sao chép file PDF vào thư mục Media của hệ thống
+            # 2. Sao chép file PDF vào thư mục Media của hệ thống (nếu cần)
             dest_path = os.path.join(TARGET_DIR, filename)
-            shutil.copy2(os.path.join(SOURCE_DIR, filename), dest_path)
+            if os.path.abspath(os.path.join(current_source, filename)) != os.path.abspath(dest_path):
+                shutil.copy2(os.path.join(current_source, filename), dest_path)
+                print(f"   🚚 Đã copy file tới media.")
             
             # Đường dẫn tương đối để lưu vào FileField của Django
             relative_pdf_path = f"books/pdfs/{filename}"
