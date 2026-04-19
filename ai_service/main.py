@@ -121,15 +121,18 @@ async def chat_endpoint(request: ChatRequest):
 
                 # 1. Stream nội dung từ AI (Lọc bỏ Reviewer)
                 if event_type == "on_chat_model_stream":
+                    if not event or not isinstance(event, dict): continue
+                    
                     # Lấy tên node hiện tại từ metadata
                     node_name = event.get("metadata", {}).get("langgraph_node", "")
                     
                     # Chỉ cho phép stream từ Planner và Synthesizer
                     if node_name != "reviewer":
                         chunk = event.get("data", {}).get("chunk", {})
-                        content = getattr(chunk, "content", "") or ""
-                        if content:
-                            yield _format_sse({"type": "token", "content": content})
+                        if chunk:
+                            content = getattr(chunk, "content", "") or ""
+                            if content:
+                                yield _format_sse({"type": "token", "content": content})
 
                 # 2. Thông báo khi các Tool đang chạy
                 elif event_type == "on_tool_start":

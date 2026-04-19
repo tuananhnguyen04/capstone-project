@@ -136,11 +136,12 @@ async def synthesizer_node(state: AgentState):
     
     # [NEW] Trích xuất Citations từ Metadata của Gemini (ưu tiên hàng đầu)
     citations = []
-    if hasattr(response, "response_metadata"):
+    if response and hasattr(response, "response_metadata") and response.response_metadata:
         grounding = response.response_metadata.get("grounding_metadata", {})
         if grounding:
-            sources = grounding.get("grounding_chunks", [])
+            sources = grounding.get("grounding_chunks", []) or []
             for src in sources:
+                if not src: continue
                 citations.append({
                     "title": src.get("web", {}).get("title") or src.get("retrieved_context", {}).get("title", "Tài liệu"),
                     "uri": src.get("web", {}).get("uri") or src.get("retrieved_context", {}).get("uri", ""),
@@ -206,7 +207,7 @@ class AgentFactory:
         if cls._llm is None:
             creds = get_gcp_credentials()
             cls._llm = ChatVertexAI(
-                model_name=os.environ.get("VERTEX_MODEL_ID", "gemini-2.0-flash-lite"),
+                model_name=os.environ.get("VERTEX_MODEL_ID", "gemini-2.5-flash-lite"),
                 project=os.environ.get("GCP_PROJECT_ID"),
                 location=os.environ.get("GCP_LOCATION", "us-central1"),
                 credentials=creds,
