@@ -22,5 +22,8 @@ docker compose exec backend python manage.py migrate
 echo 💾 Dang nap du lieu khoi tao (Mon hoc, Danh muc ^& Sach giao khoa)...
 docker compose exec backend python scripts/init_data.py
 
+echo 🔄 Dang dong bo cau truc sach giao khoa (Chapters/Lessons)...
+docker compose exec backend python manage.py sync_textbooks
+
 echo ✨ He thong da san sang! Truy cap http://localhost:4200 de bat dau.
 pause
