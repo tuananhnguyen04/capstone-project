@@ -1,8 +1,12 @@
 import os
 import django
 import shutil
+import sys
 from pathlib import Path
 from pypdf import PdfReader
+
+# Thêm thư mục gốc vào hệ thống để tìm thấy 'config'
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Setup Django environment
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
