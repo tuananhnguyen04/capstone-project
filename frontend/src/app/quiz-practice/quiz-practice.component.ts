@@ -1,0 +1,264 @@
+import {
+  Component, OnInit, OnDestroy, inject, PLATFORM_ID, ChangeDetectorRef
+} from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
+import { SubjectService, Subject, TeacherDocument } from '../core/services/subject.service';
+import { QuizService, PracticeQuestion } from '../core/services/quiz.service';
+
+// ─ Kiểu trạng thái Quiz ─
+type QuizState = 'topic_select' | 'generating' | 'quiz_active' | 'result';
+
+// ─ Câu hỏi đã được mở rộng với trạng thái học sinh ─
+interface AnsweredQuestion extends PracticeQuestion {
+  selected_index: number | null;  // null = chưa trả lời
+  is_correct: boolean | null;
+  show_explanation: boolean;
+}
+
+// ─ Giao diện dữ liệu Curriculum ─
+interface Chapter {
+  id: number;
+  title: string;
+  order_num: number;
+}
+
+interface Lesson {
+  id: number;
+  title: string;
+  order_num: number;
+}
+
+import { MarkdownRenderPipe } from '../core/pipes/markdown-render.pipe';
+
+@Component({
+  selector: 'app-quiz-practice',
+  standalone: true,
+  imports: [CommonModule, RouterLink, FormsModule, MarkdownRenderPipe],
+  templateUrl: './quiz-practice.component.html',
+  styleUrls: ['./quiz-practice.component.css']
+})
+export class QuizPracticeComponent implements OnInit, OnDestroy {
+
+  // ─ Services ─
+  private platformId = inject(PLATFORM_ID);
+  private route = inject(ActivatedRoute);
+  private subjectService = inject(SubjectService);
+  private quizService = inject(QuizService);
+  private cdr = inject(ChangeDetectorRef);
+
+  private subs = new Subscription();
+
+  // ─ Dữ liệu ─
+  subject: Subject | null = null;
+  subjectId: number = 0;
+
+  // ─ Curriculum Data ─
+  chapters: Chapter[] = [];
+  lessons: Lesson[] = [];
+  selectedChapter: Chapter | null = null;
+  selectedLesson: Lesson | null = null;
+
+  // ─ Quản lý Quiz ─
+  quizState: QuizState = 'topic_select';
+  numQuestions: number = 5;
+  questions: AnsweredQuestion[] = [];
+  currentIndex: number = 0;
+  readonly PASSING_SCORE = 70;
+
+  // ─ UI helpers ─
+  errorMessage: string = '';
+  isDataLoading: boolean = true;
+  isCurriculumLoading: boolean = false;
+  readonly optionLabels = ['A', 'B', 'C', 'D'];
+
+  // ─ Computed getters ─
+  get currentQuestion(): AnsweredQuestion | null {
+    return this.questions[this.currentIndex] ?? null;
+  }
+
+  get scorePercent(): number {
+    if (this.questions.length === 0) return 0;
+    const correct = this.questions.filter(q => q.is_correct === true).length;
+    return Math.round((correct / this.questions.length) * 100);
+  }
+
+  get isPassed(): boolean {
+    return this.scorePercent >= this.PASSING_SCORE;
+  }
+
+  get correctCount(): number {
+    return this.questions.filter(q => q.is_correct === true).length;
+  }
+
+  get hasChapters(): boolean {
+    return (this.chapters?.length ?? 0) > 0;
+  }
+
+  get selectionDisplay(): string {
+    if (this.selectedLesson) return this.selectedLesson.title;
+    if (this.selectedChapter) return this.selectedChapter.title;
+    return this.subject?.name ?? '';
+  }
+
+  get chapterTitle(): string {
+    return this.selectedChapter?.title ?? this.subject?.name ?? '';
+  }
+
+  getOptionNgClass(q: AnsweredQuestion, i: number): Record<string, boolean> {
+    const notAnswered = q.selected_index === null;
+    return {
+      'correct': !notAnswered && i === q.correct_index,
+      'wrong':   !notAnswered && i === q.selected_index && !q.is_correct,
+      'dimmed':  !notAnswered && i !== q.correct_index && i !== q.selected_index,
+    };
+  }
+
+  ngOnInit(): void {
+    this.subjectId = Number(this.route.snapshot.paramMap.get('subjectId') ?? 0);
+
+    if (!this.subjectId) {
+      this.errorMessage = 'Thiếu thông tin môn học. Hãy quay lại Dashboard.';
+      this.isDataLoading = false;
+      return;
+    }
+
+    // Tải thông tin môn học
+    const subSubject = this.subjectService.getSubjectDetail(this.subjectId).subscribe({
+      next: (s) => {
+        this.subject = s;
+        if (isPlatformBrowser(this.platformId)) this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('[QuizPractice] Failed to load subject:', err);
+        this.errorMessage = `Không tải được thông tin môn học.`;
+      }
+    });
+
+    // Tải danh sách chương
+    const subChapters = this.quizService.getChapters(this.subjectId).subscribe({
+      next: (data) => {
+        this.chapters = data;
+        this.isDataLoading = false;
+        if (isPlatformBrowser(this.platformId)) this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('[QuizPractice] Failed to load chapters:', err);
+        this.isDataLoading = false;
+        if (isPlatformBrowser(this.platformId)) this.cdr.detectChanges();
+      }
+    });
+
+    this.subs.add(subSubject);
+    this.subs.add(subChapters);
+  }
+
+  ngOnDestroy(): void {
+    this.subs.unsubscribe();
+  }
+
+  /** Chọn chương và tải danh sách bài học */
+  onSelectChapter(chapter: Chapter): void {
+    this.selectedChapter = chapter;
+    this.selectedLesson = null;
+    this.lessons = [];
+    this.isCurriculumLoading = true;
+    this.cdr.detectChanges();
+
+    const sub = this.quizService.getLessons(chapter.id).subscribe({
+      next: (data) => {
+        this.lessons = data;
+        this.isCurriculumLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('[QuizPractice] Failed to load lessons:', err);
+        this.isCurriculumLoading = false;
+        this.cdr.detectChanges();
+      }
+    });
+    this.subs.add(sub);
+  }
+
+  /** Chọn bài học */
+  onSelectLesson(lesson: Lesson): void {
+    this.selectedLesson = lesson;
+    this.cdr.detectChanges();
+  }
+
+  /** Quay lại bước chọn chương */
+  backToChapters(): void {
+    this.selectedChapter = null;
+    this.selectedLesson = null;
+    this.lessons = [];
+    this.cdr.detectChanges();
+  }
+
+  /** Gọi AI Service sinh bài tập */
+  generateQuiz(): void {
+    if (!this.subject || (!this.selectedChapter && !this.selectedLesson)) return;
+
+    this.errorMessage = '';
+    this.quizState = 'generating';
+    this.cdr.detectChanges();
+
+    const sub = this.quizService.generateAIQuiz(
+      this.subject.name,
+      this.subject.grade_level ?? 10,
+      this.selectionDisplay,
+      this.numQuestions,
+      this.selectedLesson?.id
+    ).subscribe({
+      next: (questions: PracticeQuestion[]) => {
+        if (!questions || questions.length === 0) {
+          this.errorMessage = 'AI không sinh được câu hỏi. Hãy thử lại!';
+          this.quizState = 'topic_select';
+          this.cdr.detectChanges();
+          return;
+        }
+        this.questions = questions.map(q => ({
+          ...q,
+          selected_index: null,
+          is_correct: null,
+          show_explanation: false
+        }));
+        this.currentIndex = 0;
+        this.quizState = 'quiz_active';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('[QuizPractice] Generate quiz error:', err);
+        this.errorMessage = 'Kết nối AI gặp sự cố. Hãy kiểm tra lại và thử lại.';
+        this.quizState = 'topic_select';
+        this.cdr.detectChanges();
+      }
+    });
+
+    this.subs.add(sub);
+  }
+
+  selectAnswer(optionIndex: number): void {
+    const q = this.currentQuestion;
+    if (!q || q.selected_index !== null) return;
+    q.selected_index = optionIndex;
+    q.is_correct = optionIndex === q.correct_index;
+    q.show_explanation = true;
+  }
+
+  nextQuestion(): void {
+    if (this.currentIndex < this.questions.length - 1) {
+      this.currentIndex++;
+    } else {
+      this.quizState = 'result';
+    }
+  }
+
+  retryNewTopic(): void {
+    this.questions = [];
+    this.currentIndex = 0;
+    this.errorMessage = '';
+    this.quizState = 'topic_select';
+  }
+}

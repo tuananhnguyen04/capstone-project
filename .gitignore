@@ -27,8 +27,11 @@ wheels/
 *.log
 local_settings.py
 db.sqlite3
-/media
-/staticfiles
+/backend/staticfiles/
+/backend/media/*
+!/backend/media/books/
+!/backend/media/books/pdfs/
+!/backend/media/books/pdfs/*.pdf
 
 # Node & npm
 node_modules/
@@ -62,4 +65,23 @@ infrastructure/gcp/service_account.json
 
 # Log files
 *.log
+backend_logs.txt
 frontend_logs.txt
+
+# Temp/Draft files
+api_response.json
+temp_ssr.html
+*.tmp
+
+# Angular
+.angular/
+
+# Testing
+.pytest_cache/
+
+# AI service secrets
+ai_service/scratch/
+ai_service/*.json
+*.json
+credentials.json
+!ai_service/credentials.json

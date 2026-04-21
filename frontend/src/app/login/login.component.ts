@@ -104,7 +104,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
         next: (response) => {
           this.isLoading = false;
           if (response.access_token && response.user && response.user.role) {
-            this.authService.saveUserData(response.access_token, response.user.role);
+            this.authService.saveUserData(response.access_token, response.user.role, response.user.id);
           }
           if (this.authService.isAdmin()) {
             this.router.navigate(['/admin/dashboard']);

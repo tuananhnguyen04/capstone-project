@@ -7,6 +7,22 @@ class CustomUser(AbstractUser):
         ('student', 'Student'),
         ('admin', 'Admin'),
     )
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='USER')
+    
+    # Gamification fields
+    points = models.IntegerField(default=0)
+    streak = models.IntegerField(default=0)
+    rank = models.CharField(max_length=50, default='Tập Sự')
+    grade_level = models.IntegerField(default=12)
+    last_quest_date = models.DateField(null=True, blank=True)
+    completed_quests = models.JSONField(default=list, blank=True) # Danh sách ID quest đã hoàn thành hôm nay
+
+    # AI & Chat Preferences
+    ai_preferences = models.TextField(blank=True, default="")
+    is_global_history_enabled = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     # --- Các field thông tin user ---
     student_id = models.CharField(max_length=20, unique=True, null=True, blank=True)

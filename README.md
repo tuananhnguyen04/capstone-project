@@ -36,7 +36,7 @@ Một nền tảng học tập thông minh sử dụng AI, cung cấp gia sư �
 ### Bước 1: Clone và Setup
 ```bash
 git clone <repo-url>
-cd edututor-ai
+cd Capstone2---C2SE.07
 cp .env.example .env
 ```
 
@@ -48,24 +48,57 @@ Chỉnh sửa các giá trị trong file `.env`:
 
 ### Bước 3: Khởi Động với Docker Compose
 ```bash
-docker-compose up -d
+docker-compose up -d --build
 ```
 
-### Bước 4: Khởi Tạo Database
-```bash
-docker-compose exec backend python manage.py migrate
-docker-compose exec backend python manage.py createsuperuser
+### Bước 4: Khởi Tạo Tự Động (Migration & Data)
+Chạy lệnh setup để tự động migrate database và nạp dữ liệu sách giáo khoa:
+
+**Dành cho Windows:**
+```powershell
+./setup.bat
 ```
+
+**Dành cho Linux/macOS:**
+```bash
+chmod +x setup.sh
+./setup.sh
+```
+
+---
+
+## 🧠 AI Service - Elite Upgrade (Multi-Agent)
+
+Hệ thống AI đã được nâng cấp lên kiến trúc **Multi-Agent StateGraph** mạnh mẽ hơn, bao gồm các thành phần:
+
+1.  **Planner**: Phân tích yêu cầu và chọn công cụ phù hợp (Python, Search, PDF Reader).
+2.  **Executor**: Thực thi các công cụ kỹ thuật.
+3.  **Synthesizer**: Tổng hợp bài giảng sư phạm từ dữ liệu thu được.
+4.  **Reviewer**: Tự động kiểm duyệt lỗi và đảm bảo chất lượng phản hồi.
+
+### Các tính năng "Elite":
+- **Python Code Interpreter**: Thực hiện các phép tính toán học/vật lý phức tạp với độ chính xác 100%.
+- **Smart PDF Reader**: Đọc chính xác nội dung trang sách nhờ hệ thống `books_metadata.json` (tự động xử lý độ lệch trang).
+- **Mermaid Diagrams**: Tự động vẽ sơ đồ, biểu đồ minh họa hiện diện ngay trong khung chat.
+
+### Cấu hình AI:
+Nếu AI đọc lệch trang sách, hãy điều chỉnh thông số `offset` trong file:
+`ai_service/books_metadata.json`
+
+---
 
 ## Cấu Trúc Dự Án
 
 ```
-edututor-ai/
-├── docs/              # Tài liệu dự án
-├── infrastructure/    # Cấu hình deployment
-├── backend/          # Django REST API
-├── frontend/         # React application
-└── database/         # Database migrations
+Capstone2---C2SE.07/
+├── backend/          # Django REST API (Python)
+├── frontend/         # Angular Application (TypeScript)
+├── ai_service/       # AI Logic & RAG Service (Python)
+├── database/         # SQL initialization scripts
+├── infrastructure/    # Nginx & GCP configurations
+├── docs/              # Project documentation
+├── setup.bat         # Windows setup automation
+└── setup.sh          # Linux/macOS setup automation
 ```
 
 ## API Endpoints

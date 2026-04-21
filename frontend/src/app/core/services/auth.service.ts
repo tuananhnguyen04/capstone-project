@@ -1,17 +1,22 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject, PLATFORM_ID } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { getBackendUrl } from '../utils/api-base.util';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
-  private apiUrl = 'http://localhost:8000/api/auth/login';
+  private platformId = inject(PLATFORM_ID);
+
+  private get apiUrl(): string {
+    return `${getBackendUrl(this.platformId)}/api/auth`;
+  }
 
   constructor(private http: HttpClient) {}
 
   login(credentials: any): Observable<any> {
-    return this.http.post(this.apiUrl, credentials);
+    return this.http.post(`${this.apiUrl}/login`, credentials);
   }
 
   loginWithGoogle(idToken: string): Observable<any> {
@@ -31,11 +36,20 @@ export class AuthService {
     return null;
   }
 
-  saveUserData(token: string, role: string): void {
+  saveUserData(token: string, role: string, id: number): void {
     if (typeof window !== 'undefined') {
       localStorage.setItem('auth_token', token);
       localStorage.setItem('user_role', role);
+      localStorage.setItem('user_id', id.toString());
     }
+  }
+
+  getUserId(): number | null {
+    if (typeof window !== 'undefined') {
+      const id = localStorage.getItem('user_id');
+      return id ? parseInt(id, 10) : null;
+    }
+    return null;
   }
 
   saveRole(role: string): void {
@@ -64,10 +78,11 @@ export class AuthService {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('auth_token');
       localStorage.removeItem('user_role');
+      localStorage.removeItem('user_id');
     }
   }
 
   register(userData: any): Observable<any> {
-    return this.http.post('http://localhost:8000/api/auth/register', userData);
+    return this.http.post(`${this.apiUrl}/register`, userData);
   }
 }

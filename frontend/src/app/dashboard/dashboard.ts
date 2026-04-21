@@ -1,9 +1,121 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { SubjectService, Subject } from '../core/services/subject.service';
+import { AuthService } from '../core/services/auth.service';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [],
+  standalone: true,
+  imports: [CommonModule, RouterLink],
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.css',
+  styleUrls: ['./dashboard.css'],
 })
-export class Dashboard {}
+export class Dashboard implements OnInit {
+  subjects: Subject[] = [];
+  filteredSubjects: Subject[] = [];
+  userName: string = 'Người học';
+  selectedGrade: number | null = null;
+
+  streak: number = 0;
+  totalPoints: number = 0;
+
+  stats = { easy: 0, medium: 0, hard: 0, total: 0 };
+
+  private subjectService = inject(SubjectService);
+  private authService = inject(AuthService);
+  private router = inject(Router);
+  private platformId = inject(PLATFORM_ID);
+
+  ngOnInit(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.userName = localStorage.getItem('user_name') || 'Người học';
+    }
+    this.loadSubjects();
+  }
+
+  loadSubjects(): void {
+    this.subjectService.getSubjects().subscribe({
+      next: (data) => {
+        this.subjects = data;
+        // Bỏ qua thuật toán tìm lớp mặc định, thay vào đó hiển thị toàn bộ (null)
+        this.filterByGrade(this.selectedGrade);
+      },
+      error: (err) => {
+        console.error('Lỗi tải môn học:', err);
+      }
+    });
+  }
+
+  selectGrade(grade: number | null): void {
+    // Toggle: nếu bấm lại lớp đang chọn thì bỏ lọc (hiển thị tất cả)
+    if (grade !== null && this.selectedGrade === grade) {
+      this.selectedGrade = null;
+    } else {
+      this.selectedGrade = grade;
+    }
+    this.filterByGrade(this.selectedGrade);
+  }
+
+  filterByGrade(grade: number | null): void {
+    if (grade === null) {
+      this.filteredSubjects = [...this.subjects];
+    } else {
+      this.filteredSubjects = this.subjects.filter(s => s.grade_level === grade);
+    }
+  }
+
+  onSubjectSelect(subject: any): void {
+    if (subject && subject.id) {
+      this.router.navigate(['/chat', subject.id]);
+    }
+  }
+
+  onQuizSelect(subject?: any): void {
+    if (subject && subject.id) {
+      this.router.navigate(['/quiz-practice', subject.id, 0]);
+    } else if (this.subjects.length > 0) {
+      this.router.navigate(['/quiz-practice', this.subjects[0].id, 0]);
+    }
+  }
+
+  logout(): void {
+    this.authService.logout();
+    this.router.navigate(['/login']);
+  }
+
+  getIcon(subjectName: string): string {
+    const icons: Record<string, string> = {
+      'Toán học': 'fas fa-calculator',
+      'Vật lý':   'fas fa-atom',
+      'Hóa học':  'fas fa-flask',
+      'Sinh học': 'fas fa-dna',
+      'Lịch sử':  'fas fa-landmark',
+      'Địa lý':   'fas fa-globe-asia',
+      'Giáo dục công dân': 'fas fa-balance-scale',
+      'Tin học':  'fas fa-laptop-code',
+    };
+    return icons[subjectName] || 'fas fa-graduation-cap';
+  }
+
+  getIconBg(subjectName: string): string {
+    const colors: Record<string, string> = {
+      'Toán học': 'linear-gradient(135deg, #ef4444, #f87171)',
+      'Vật lý':   'linear-gradient(135deg, #3b82f6, #60a5fa)',
+      'Hóa học':  'linear-gradient(135deg, #10b981, #34d399)',
+      'Sinh học': 'linear-gradient(135deg, #06b6d4, #22d3ee)',
+      'Lịch sử':  'linear-gradient(135deg, #f59e0b, #fbbf24)',
+      'Địa lý':   'linear-gradient(135deg, #8b5cf6, #a78bfa)',
+      'Giáo dục công dân': 'linear-gradient(135deg, #ec4899, #f472b6)',
+      'Tin học':  'linear-gradient(135deg, #6366f1, #818cf8)',
+    };
+    return colors[subjectName] || 'linear-gradient(135deg, #5C57D9, #7c3aed)';
+  }
+
+  getOverallProgress(): number {
+    if (!this.stats || this.stats.total === 0) return 0;
+    const done = (this.stats.easy || 0) + (this.stats.medium || 0) + (this.stats.hard || 0);
+    return Math.round((done / this.stats.total) * 100);
+  }
+}

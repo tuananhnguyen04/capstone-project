@@ -1,7 +1,6 @@
 from django.db import models
 from django.conf import settings
-from apps.subjects.models import Subject
-from apps.curriculum.models import Topic
+from apps.subjects.models import Subject, SubjectDocument
 
 # ----------------------------------------------------
 # PLACEMENT TESTS
@@ -89,12 +88,18 @@ class PlacementAnswer(models.Model):
 # QUIZZES
 # ----------------------------------------------------
 class Quiz(models.Model):
+    QUIZ_TYPES = [
+        ('PRE_TEST', 'Pre-Test (Đầu vào)'),
+        ('POST_TEST', 'Post-Test (Vượt ải)'),
+        ('PRACTICE', 'Practice (Luyện tập AI)'),
+    ]
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='quizzes')
-    topic = models.ForeignKey(Topic, on_delete=models.SET_NULL, null=True, blank=True, related_name='quizzes')
+    related_document = models.ForeignKey(SubjectDocument, on_delete=models.SET_NULL, null=True, blank=True, related_name='quizzes', help_text="Tài liệu/trang sách liên kết (Dành cho Post-test và Practice)")
+    quiz_type = models.CharField(max_length=20, choices=QUIZ_TYPES, default='PRACTICE')
     title = models.CharField(max_length=255)
-    grade = models.SmallIntegerField(null=True, blank=True) # TINYINT in SQL
-    time_limit_seconds = models.SmallIntegerField(null=True, blank=True)
-    is_active = models.BooleanField(default=True)
+    description = models.TextField(blank=True, null=True)
+    difficulty = models.CharField(max_length=20, blank=True, null=True)
+    passing_score = models.IntegerField(default=70, help_text="Điểm sàn để vượt qua (%)")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

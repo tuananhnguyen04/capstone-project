@@ -1,8 +1,12 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
-# Thư mục gốc của project
+# Thư mục gốc của project (backend/)
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load .env từ thư mục gốc của repo (../.env)
+load_dotenv(os.path.join(BASE_DIR.parent, '.env'))
 
 # Bảo mật và Debug
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-key-tam-thoi-cho-dev')
@@ -31,6 +35,7 @@ INSTALLED_APPS = [
     'apps.curriculum',
     'apps.quiz',
     'apps.subjects',
+    'apps.gamification',
 ]
 
 # Middleware xử lý Request
@@ -42,7 +47,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # 'django.middleware.clickjacking.XFrameOptionsMiddleware', # Đã comment để cho phép Angular load iframe PDF
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -75,7 +80,8 @@ DATABASES = {
         'HOST': os.environ.get('DB_HOST', 'db'),
         'PORT': os.environ.get('DB_PORT', '3306'),
         'OPTIONS': {
-            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            'charset': 'utf8mb4',
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES', NAMES 'utf8mb4' COLLATE 'utf8mb4_unicode_ci'",
         },
     }
 }
@@ -94,10 +100,10 @@ USE_I18N = True
 USE_TZ = True
 
 # File tĩnh (CSS, JS, Images)
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
-MEDIA_URL = 'media/'
+MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -131,3 +137,6 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+
+# AI Service Key
+AI_SERVICE_KEY = os.environ.get('AI_SERVICE_KEY', 'dev-ai-key-edututor-2024')

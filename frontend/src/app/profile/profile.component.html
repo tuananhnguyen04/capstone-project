@@ -1,0 +1,129 @@
+<div class="profile-wrapper">
+  <!-- PRIMARY NAVBAR (Consistent with Dashboard) -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="logo" routerLink="/dashboard">
+        <i class="fas fa-graduation-cap"></i> AI Tutor
+      </div>
+      <div class="nav-links">
+        <a routerLink="/dashboard">Học tập</a>
+        <a href="#">Khám phá</a>
+        <a (click)="onQuizSelect()">Quiz</a>
+      </div>
+      <div class="nav-tools">
+        <button class="btn-tool" title="Thông báo"><i class="fas fa-bell"></i></button>
+        <div class="points-badge"><i class="fas fa-fire"></i> {{streak}}</div>
+        <div class="user-avatar-small active" routerLink="/profile">
+          <img src="https://ui-avatars.com/api/?name={{userName}}&background=5C57D9&color=fff" alt="Avatar">
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- PROFILE HEADER -->
+  <header class="profile-header">
+    <div class="container">
+      <div class="header-main">
+        <div class="user-avatar-large">
+          <img src="https://ui-avatars.com/api/?name={{userName}}&background=5C57D9&color=fff&size=200" alt="Large Avatar">
+          <div class="streak-badge-large"><i class="fas fa-fire"></i> {{streak}}</div>
+        </div>
+        <div class="user-info-large">
+          <div class="name-row">
+            <h1>{{userName}}</h1>
+            <span class="user-badge">Học sinh ưu tú</span>
+          </div>
+          <p class="user-meta">@{{userName | lowercase}} · Thành viên từ {{joinDate}}</p>
+          <div class="user-bio">
+            Đang chinh phục mục tiêu đỗ nguyện vọng 1 vào Đại học Bách Khoa. Học tập là hành trình, không phải đích đến.
+          </div>
+          <div class="profile-actions">
+            <button class="btn-edit-profile"><i class="fas fa-edit"></i> Chỉnh sửa hồ sơ</button>
+            <button class="btn-share-profile"><i class="fas fa-share-alt"></i> Chia sẻ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-stats-grid">
+        <div class="stat-card">
+          <div class="stat-value">{{totalPoints}}</div>
+          <div class="stat-label">Tổng điểm</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">{{completedLessons}}</div>
+          <div class="stat-label">Bài học xong</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">{{streak}}</div>
+          <div class="stat-label">Streak ngày</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">{{certificates}}</div>
+          <div class="stat-label">Chứng chỉ</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- PROFILE CONTENT -->
+  <main class="profile-main">
+    <div class="container main-grid">
+      <!-- Left Column: Tracks & Progress -->
+      <div class="left-col">
+        <section class="section-card">
+          <div class="section-header">
+            <h2>Môn học đang theo đuổi</h2>
+            <a href="#" class="view-all">Xem tất cả</a>
+          </div>
+          <div class="tracks-list">
+            <div *ngFor="let subject of subjects" class="track-mini-card">
+              <div class="track-icon-hex" [style.background]="getIconBg(subject.name)">
+                <i [class]="getIcon(subject.name)"></i>
+              </div>
+              <div class="track-details">
+                <h4>{{subject.name}}</h4>
+                <div class="mini-progress">
+                  <div class="bar" [style.width]="'45%'"></div>
+                </div>
+                <span class="progress-txt">45% hoàn thành</span>
+              </div>
+              <button class="btn-resume" [routerLink]="['/chat', subject.id]">Tiếp tục <i class="fas fa-arrow-right"></i></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-card">
+          <div class="section-header">
+            <h2>Huy hiệu & Thành tích</h2>
+          </div>
+          <div class="badges-grid">
+            <div class="badge-item"><i class="fas fa-seedling"></i><span>Lính mới</span></div>
+            <div class="badge-item"><i class="fas fa-fire-alt"></i><span>Lửa hồng</span></div>
+            <div class="badge-item"><i class="fas fa-brain"></i><span>Thông thái</span></div>
+            <div class="badge-item locked"><i class="fas fa-lock"></i><span>Thủ khoa</span></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Recent Activity -->
+      <div class="right-col">
+        <section class="section-card">
+          <div class="section-header">
+            <h2>Hoạt động gần đây</h2>
+          </div>
+          <div class="activity-timeline">
+            <div *ngFor="let act of recentActivity" class="activity-item">
+              <div class="activity-icon-cir" [ngClass]="act.type">
+                <i [class]="act.icon"></i>
+              </div>
+              <div class="activity-info">
+                <p><strong>{{act.title}}</strong> trong môn {{act.subject}}</p>
+                <span class="activity-date">{{act.date}}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
