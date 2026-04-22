@@ -1,26 +1,32 @@
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from django.contrib.auth import authenticate, get_user_model
-from rest_framework_simplejwt.tokens import RefreshToken
 from django.db.models import Avg, Count
 from apps.quiz.models import QuizSubmission
 from apps.subjects.models import Subject
+from .serializers import RegisterSerializer, LoginSerializer, CustomUserSerializer
+from django.contrib.auth import authenticate, get_user_model
+from rest_framework_simplejwt.tokens import RefreshToken
+import os
+from google.oauth2 import id_token
+from google.auth.transport import requests
 
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         
+        # Tạo token tự động khi đăng ký
         refresh = RefreshToken.for_user(user)
         
         return Response({
             "message": "Tạo tài khoản thành công!",
-            "user": CustomUserSerializer(user, context={'request': request}).data,
+            "user": CustomUserSerializer(user).data,
             "access_token": str(refresh.access_token),
             "refresh_token": str(refresh)
         }, status=status.HTTP_201_CREATED)
@@ -28,6 +34,7 @@ class RegisterView(generics.CreateAPIView):
 class LoginView(generics.GenericAPIView):
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -36,30 +43,30 @@ class LoginView(generics.GenericAPIView):
         email = serializer.validated_data['email']
         password = serializer.validated_data['password']
         
+        # Custom_User sử dụng email làm định danh đăng nhập nên cần query username
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
         user_obj = User.objects.filter(email=email).first()
+        
         if user_obj:
             user = authenticate(username=user_obj.username, password=password)
         else:
             user = None
 
         if user is not None:
-            # Tài khoản superuser/staff luôn được coi là admin
-            if (user.is_superuser or user.is_staff) and user.role != 'admin':
-                user.role = 'admin'
-                user.save(update_fields=['role'])
-
             refresh = RefreshToken.for_user(user)
             return Response({
                 "message": "Đăng nhập thành công!",
                 "access_token": str(refresh.access_token),
                 "refresh_token": str(refresh),
-                "user": CustomUserSerializer(user, context={'request': request}).data
+                "user": CustomUserSerializer(user).data
             }, status=status.HTTP_200_OK)
-            
-        return Response({"error": "Email hoặc mật khẩu không chính xác."}, status=status.HTTP_401_UNAUTHORIZED)
+        else:
+            return Response({"error": "Email hoặc mật khẩu không chính xác."}, status=status.HTTP_401_UNAUTHORIZED)
 
 class GoogleLoginView(generics.GenericAPIView):
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
         token = request.data.get('idToken')
@@ -79,6 +86,7 @@ class GoogleLoginView(generics.GenericAPIView):
             full_name = idinfo.get('name', f"{first_name} {last_name}".strip())
             avatar_url = idinfo.get('picture', '')
 
+            User = get_user_model()
             # Tạo username unique: nếu 'nguyenvana' đã tồn tại thì thử 'nguyenvana1', 'nguyenvana2', ...
             base_username = email.split('@')[0]
             username = base_username
@@ -93,7 +101,7 @@ class GoogleLoginView(generics.GenericAPIView):
                 'last_name': last_name,
                 'full_name': full_name,
                 'avatar_url': avatar_url,
-                'role': 'user',
+                'role': 'USER', # Cố định USER cho đăng nhập Google
             })
 
             # Cập nhật ảnh đại diện và tên nếu user đã tồn tại nhưng đổi thông tin trên Google
@@ -113,7 +121,7 @@ class GoogleLoginView(generics.GenericAPIView):
                 "message": "Đăng nhập Google thành công!",
                 "access_token": str(refresh.access_token),
                 "refresh_token": str(refresh),
-                "user": CustomUserSerializer(user, context={'request': request}).data
+                "user": CustomUserSerializer(user).data
             }, status=status.HTTP_200_OK)
 
         except ValueError as e:
@@ -122,12 +130,7 @@ class GoogleLoginView(generics.GenericAPIView):
 class UserRoleView(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = CustomUserSerializer
-
-    def get_serializer_context(self):
-        context = super().get_serializer_context()
-        context['request'] = self.request
-        return context
-
+    
     def get_object(self):
         return self.request.user
 

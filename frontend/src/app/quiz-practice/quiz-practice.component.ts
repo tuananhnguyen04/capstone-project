@@ -198,7 +198,7 @@ export class QuizPracticeComponent implements OnInit, OnDestroy {
 
   /** Gọi AI Service sinh bài tập */
   generateQuiz(): void {
-    if (!this.subject || (!this.selectedChapter && !this.selectedLesson)) return;
+    if (!this.subject || (this.hasChapters && !this.selectedChapter && !this.selectedLesson)) return;
 
     this.errorMessage = '';
     this.quizState = 'generating';

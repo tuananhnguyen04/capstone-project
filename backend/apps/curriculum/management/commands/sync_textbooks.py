@@ -33,6 +33,8 @@ class Command(BaseCommand):
         else:
             docs = SubjectDocument.objects.all()
 
+        cleared_subjects = set()
+
         for doc in docs:
             if not doc.pdf_file:
                 self.stdout.write(self.style.WARNING(f"Bỏ qua {doc.title} - Không có file PDF"))
@@ -59,17 +61,24 @@ class Command(BaseCommand):
                         self.stdout.write(self.style.WARNING(f"AI không tìm thấy cấu trúc cho sách {doc.title}"))
                         continue
 
-                    self.sync_to_db(doc.subject, chapters_data)
+                    # Chỉ xóa dữ liệu cũ MỘT LẦN duy nhất cho mỗi môn học trong đợt sync này
+                    should_clear = doc.subject.id not in cleared_subjects
+                    if should_clear:
+                        cleared_subjects.add(doc.subject.id)
+                    
+                    self.sync_to_db(doc.subject, chapters_data, clear=should_clear)
                 else:
                     self.stdout.write(self.style.ERROR(f"Lỗi từ AI Service: {response.text}"))
             except requests.exceptions.RequestException as e:
                 self.stdout.write(self.style.ERROR(f"Lỗi kết nối AI Service: {e}"))
 
-    def sync_to_db(self, subject, chapters_data):
-        # Xoá cấu trúc cũ
-        Chapter.objects.filter(subject=subject).delete()
-        
-        self.stdout.write(f"Vừa xoá dữ liệu cũ của {subject.name} Lớp {subject.grade_level}. Đang lưu mới...")
+    def sync_to_db(self, subject, chapters_data, clear=True):
+        if clear:
+            Chapter.objects.filter(subject=subject).delete()
+            self.stdout.write(f"Vừa xoá dữ liệu cũ của {subject.name} Lớp {subject.grade_level}. Đang lưu mới...")
+        else:
+            self.stdout.write(f"Đang thêm chương mới vào {subject.name} Lớp {subject.grade_level} (không xóa chương từ tập trước)...")
+
         
         for c_idx, chap_info in enumerate(chapters_data):
             ch_title = chap_info.get('chapter_title', f"Chương {c_idx+1}")

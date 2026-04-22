@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import RegisterView, LoginView, UserRoleView, UserProgressView
+from .views import RegisterView, LoginView, UserRoleView, UserProgressView, GoogleLoginView
 from rest_framework_simplejwt.views import TokenRefreshView
 
 urlpatterns = [

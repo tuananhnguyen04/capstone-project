@@ -12,3 +12,4 @@ PyMuPDF>=1.23.0
 langgraph>=0.2.0
 langchain-experimental>=0.3.0
 typing-extensions>=4.11.0
+langchain-google-genai>=2.0.0
