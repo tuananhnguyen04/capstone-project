@@ -14,11 +14,12 @@
     <div class="nav-links">
       <a routerLink="/dashboard" class="active">Học tập</a>
       <a routerLink="/explore">Khám phá</a>
+      <a routerLink="/arena" class="arena-link"><i class="fas fa-trophy"></i> Đấu trường</a>
       <a (click)="onQuizSelect()">Luyện tập AI</a>
-      <a href="#" class="insider"><i class="fas fa-star"></i> Học cùng AI</a>
+
     </div>
     <div class="nav-tools">
-      <button class="btn-tool" title="Thông báo"><i class="fas fa-bell"></i></button>
+      <app-pvp-notification-bell></app-pvp-notification-bell>
       <div class="points-badge"><i class="fas fa-fire"></i> {{streak}}</div>
       <div class="user-avatar-small" routerLink="/profile">
         <img src="https://ui-avatars.com/api/?name={{userName}}&background=6366f1&color=fff" alt="Avatar">
@@ -48,13 +49,14 @@
         <div class="card-icon"><span class="qi blue"><i class="fas fa-book-open"></i></span></div>
         <h3>Tiếp tục học tập theo lộ trình của bạn</h3>
       </div>
-      <div class="quick-card" (click)="onSubjectSelect({})">
-        <div class="card-icon"><span class="qi purple"><i class="fas fa-robot"></i></span></div>
-        <h3>Học cùng AI – Hỏi đáp theo sách giáo khoa</h3>
-      </div>
+
       <div class="quick-card" (click)="onQuizSelect()">
         <div class="card-icon"><span class="qi orange"><i class="fas fa-clipboard-check"></i></span></div>
         <h3>Luyện tập AI từ sách giáo khoa</h3>
+      </div>
+      <div class="quick-card arena-card" routerLink="/arena">
+        <div class="card-icon"><span class="qi gold"><i class="fas fa-fire"></i></span></div>
+        <h3>Đấu trường Tri thức & Quà tặng</h3>
       </div>
     </div>
   </section>

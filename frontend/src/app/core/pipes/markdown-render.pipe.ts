@@ -17,7 +17,13 @@ export class MarkdownRenderPipe implements PipeTransform {
     let renderedContent = this.renderMath(value);
 
     // 2. Chuyển đổi Markdown sang HTML
-    const html = marked.parse(renderedContent) as string;
+    let html: string;
+    try {
+      html = marked.parse(renderedContent) as string;
+    } catch (e) {
+      console.error('Marked parse error:', e);
+      html = renderedContent; // Fallback to raw text if marked fails
+    }
 
     // 3. Sanitize và trả về SafeHtml
     return this.sanitizer.bypassSecurityTrustHtml(html);

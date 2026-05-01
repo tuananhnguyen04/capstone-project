@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     'apps.quiz',
     'apps.subjects',
     'apps.gamification',
+    'apps.battle',
 ]
 
 # Middleware xử lý Request
@@ -140,3 +141,6 @@ SIMPLE_JWT = {
 
 # AI Service Key
 AI_SERVICE_KEY = os.environ.get('AI_SERVICE_KEY', 'dev-ai-key-edututor-2024')
+
+# Google OAuth2
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')

@@ -8,6 +8,7 @@ from .serializers import RegisterSerializer, LoginSerializer, CustomUserSerializ
 from django.contrib.auth import authenticate, get_user_model
 from rest_framework_simplejwt.tokens import RefreshToken
 import os
+from django.conf import settings
 from google.oauth2 import id_token
 from google.auth.transport import requests
 
@@ -74,7 +75,8 @@ class GoogleLoginView(generics.GenericAPIView):
             return Response({"error": "Không tìm thấy token của Google"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            client_id = os.environ.get('GOOGLE_CLIENT_ID', '563742313603-h39despeq6pa6ir4adhnq2iet46a5erf.apps.googleusercontent.com')
+            client_id = settings.GOOGLE_CLIENT_ID
+            print(f"DEBUG: Verifying token with client_id: {client_id}", flush=True)
             idinfo = id_token.verify_oauth2_token(token, requests.Request(), client_id)
 
             email = idinfo.get('email')
@@ -125,9 +127,10 @@ class GoogleLoginView(generics.GenericAPIView):
             }, status=status.HTTP_200_OK)
 
         except ValueError as e:
+            print(f"DEBUG: Google Token Verification Failed: {str(e)}", flush=True)
             return Response({"error": "Token Google không hợp lệ", "detail": str(e)}, status=status.HTTP_401_UNAUTHORIZED)
 
-class UserRoleView(generics.RetrieveAPIView):
+class UserRoleView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = CustomUserSerializer
     
@@ -142,7 +145,7 @@ class UserProgressView(generics.GenericAPIView):
         subject_name = request.query_params.get('subject')
         
         if not student_id:
-            return Response({"error": "student_id is required"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Vui lòng cung cấp mã học sinh (student_id)"}, status=status.HTTP_400_BAD_REQUEST)
             
         # Lấy tất cả submissions của học sinh
         submissions = QuizSubmission.objects.filter(user_id=student_id)

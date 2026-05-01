@@ -1,0 +1,51 @@
+<div class="battle-wrapper">
+  <!-- LOADING -->
+  <div class="loading-screen" *ngIf="phase === 'loading'">
+    <div class="spinner"></div>
+    <p>Đang tải trận đấu...</p>
+  </div>
+
+  <!-- PLAYING -->
+  <div class="battle-arena" *ngIf="phase === 'playing' && currentQuestion">
+    <!-- Progress header -->
+    <div class="battle-header">
+      <div class="progress-bar-wrap">
+        <div class="progress-fill" [style.width.%]="progress"></div>
+      </div>
+      <span class="question-counter">{{ currentIndex + 1 }} / {{ questions.length }}</span>
+    </div>
+
+    <!-- Timer -->
+    <div class="timer-ring" [class.danger]="timeLeft <= 5">
+      <span class="timer-val">{{ timeLeft }}</span>
+    </div>
+
+    <!-- Question -->
+    <div class="question-card">
+      <div class="question-text" [innerHTML]="currentQuestion.question_text | markdownRender"></div>
+    </div>
+
+    <!-- Options -->
+    <div class="options-grid">
+      <button
+        class="option-btn"
+        *ngFor="let key of optionKeys"
+        [class.selected]="selectedAnswer === key"
+        [class.correct]="(selectedAnswer || isTransitioning) && key === correctKey"
+        [class.wrong]="selectedAnswer === key && key !== correctKey"
+        [disabled]="isTransitioning"
+        (click)="selectAnswer(key)">
+        <span class="option-key" [class.bg-correct]="(selectedAnswer || isTransitioning) && key === correctKey" [class.bg-wrong]="selectedAnswer === key && key !== correctKey">{{ key }}</span>
+        <span [innerHTML]="currentQuestion.options[key] | markdownRender"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- WAITING FOR OPPONENT -->
+  <div class="waiting-screen" *ngIf="phase === 'waiting'">
+    <div class="pulse-icon"><i class="fas fa-hourglass-half"></i></div>
+    <h2>Bài đã nộp! 🎯</h2>
+    <p>Đang chờ đối thủ hoàn thành...</p>
+    <div class="dots-loader"><span></span><span></span><span></span></div>
+  </div>
+</div>

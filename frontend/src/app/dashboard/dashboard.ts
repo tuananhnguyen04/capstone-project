@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { SubjectService, Subject } from '../core/services/subject.service';
 import { AuthService } from '../core/services/auth.service';
 import { Router } from '@angular/router';
+import { PvpNotificationBellComponent } from '../core/components/pvp-notification-bell/pvp-notification-bell.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, PvpNotificationBellComponent],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css'],
 })

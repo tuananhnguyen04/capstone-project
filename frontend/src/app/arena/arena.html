@@ -1,0 +1,347 @@
+<div class="arena-wrapper animate-fade-in">
+
+  <!-- TOAST NOTIFICATIONS -->
+  <div class="toast-container">
+    <div class="toast" *ngFor="let t of toasts" [class]="'toast-' + t.type">
+      <i class="fas" [class.fa-check-circle]="t.type==='success'" [class.fa-times-circle]="t.type==='error'" [class.fa-info-circle]="t.type==='info'" [class.fa-exclamation-triangle]="t.type==='warning'"></i>
+      {{ t.message }}
+    </div>
+  </div>
+
+  <!-- CUSTOM CONFIRM DIALOG -->
+  <div class="confirm-dialog-overlay" *ngIf="confirmDialog">
+    <div class="confirm-dialog">
+      <h4><i class="fas fa-shopping-bag" style="margin-right:10px;color:#a78bfa"></i>Xác nhận mua hàng</h4>
+      <p>{{ confirmDialog.message }}</p>
+      <div class="confirm-dialog-btns">
+        <button class="btn-confirm-yes" (click)="onConfirmYes()">Đồng ý</button>
+        <button class="btn-confirm-no" (click)="confirmDialog = null">Huỷ bỏ</button>
+      </div>
+    </div>
+  </div>
+  <!-- TOP STATS BAR -->
+  <nav class="arena-nav">
+    <div class="nav-left">
+      <button class="btn-back" routerLink="/dashboard" title="Quay lại Dashboard">
+        <i class="fas fa-chevron-left"></i>
+      </button>
+      <h1>ĐẤU TRƯỜNG TRI THỨC</h1>
+    </div>
+    
+    <div class="nav-right">
+      <!-- Backpack Button -->
+      <button class="btn-backpack" (click)="showInventoryModal = true" title="Mở Balo (Kho đồ)">
+        <i class="fas fa-briefcase"></i>
+        <span class="badge" *ngIf="inventoryItems.length > 0">{{ inventoryItems.length }}</span>
+      </button>
+
+      <div class="streak-pet-container" [title]="streakPet.name" *ngIf="userStats.streak >= 0">
+        <i class="fas" [ngClass]="[streakPet.icon, streakPet.class]"></i>
+      </div>
+
+      <div class="stat-chip streak" [class.active]="userStats.streak > 0">
+        <i class="fas fa-fire"></i>
+        <span>{{ userStats.streak }} ngày</span>
+      </div>
+      <div class="stat-chip gems">
+        <i class="fas fa-gem"></i>
+        <span>{{ userStats.gems }} Gems</span>
+      </div>
+      <div class="user-profile-mini" routerLink="/profile">
+        <img [src]="'https://ui-avatars.com/api/?name=' + userStats.username + '&background=6366f1&color=fff'" alt="User Avatar">
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN ARENA CONTENT -->
+  <main class="arena-container">
+    
+    <!-- WELCOME HERO (Elite Panel) -->
+    <section class="arena-hero">
+      <div class="hero-content">
+        <div class="hero-header-row">
+            <span class="rank-badge">{{ userStats.rank }}</span>
+            <div class="grade-pill active">Khối {{ activeGrade }}</div>
+        </div>
+        <h2>Chào mừng Dũng Sĩ, <br>{{ userStats.username }}!</h2>
+        <p>Chọn khối lớp để bắt đầu cuộc hành trình hôm nay:</p>
+        
+        <!-- GRADE SELECTOR -->
+        <div class="grade-selector">
+          <button *ngFor="let g of [10, 11, 12]" 
+                  class="btn-grade" 
+                  [class.active]="activeGrade === g"
+                  (click)="setGrade(g)">
+            KHỐI {{ g }}
+          </button>
+        </div>
+
+        <div class="xp-progress-container">
+          <div class="xp-info">
+            <span class="xp-text">Tiến độ cấp độ: <strong>{{ userStats.xp }} XP</strong></span>
+            <span class="xp-percent">{{ userStats.xp % 100 }}%</span>
+          </div>
+          <div class="xp-bar">
+            <div class="xp-fill" [style.width]="(userStats.xp % 100) + '%'"></div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="hero-visual">
+        <div class="floating-trophy">
+          <i class="fas fa-dragon"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME MODES GRID -->
+    <section class="game-modes">
+      <div class="section-header">
+        <h3>CHẾ ĐỘ CHƠI - KHỐI {{ activeGrade }}</h3>
+        <p>Thử thách được thiết kế phù hợp với kiến thức lớp {{ activeGrade }}</p>
+      </div>
+
+      <div class="modes-grid">
+        <!-- Tower Progression -->
+        <div class="mode-card daily tower-card" (click)="openDailyQuest()">
+          <div class="card-tag">HÀNH TRÌNH LEO THÁP</div>
+          <div class="card-icon"><img src="/assets/images/tower-mission.png" class="mode-logo" alt="Tower Logo"></div>
+          <div class="card-body">
+            <h4>Tháp Tri Thức {{ activeGrade }}</h4>
+            <p>Vượt qua 10 tầng thử thách lớp {{ activeGrade }} để nhận Rương Báu Huyền Thoại.</p>
+            <div class="reward-tag">+100+ <i class="fas fa-gem"></i></div>
+          </div>
+          <button class="btn-play">LEO THÁP NGAY</button>
+        </div>
+
+        <!-- AI Battle (PVP System) -->
+        <div class="mode-card pvp" routerLink="/pvp">
+          <div class="card-tag">ĐẤU ĐỐI KHÁNG</div>
+          <div class="card-icon"><img src="assets/images/pvp-arena.png" class="mode-logo" alt="PVP Logo"></div>
+          <div class="card-body">
+            <h4>Đấu trường AI</h4>
+            <p>Thách đấu đối kháng lớp {{ activeGrade }} với các học sinh khác.</p>
+            <div class="reward-tag">+10 <i class="fas fa-gem"></i> & XP</div>
+          </div>
+          <button class="btn-play secondary">BẮT ĐẦU CHIẾN</button>
+        </div>
+
+        <!-- Lucky Wheel -->
+        <div class="mode-card lucky">
+          <div class="card-tag">SẮP RA MẮT</div>
+          <div class="card-icon"><i class="fas fa-dharmachakra"></i></div>
+          <div class="card-body">
+            <h4>Vòng quay May mắn</h4>
+            <p>Cơ hội nhận vật phẩm hiếm hoặc XP khổng lồ.</p>
+          </div>
+          <button class="btn-play secondary" disabled style="opacity:0.45;cursor:not-allowed">KHÓA</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOP & LEADERBOARD ROW -->
+    <div class="arena-row">
+      <!-- SHOP PREVIEW -->
+      <section class="shop-preview">
+        <div class="section-header">
+          <h3>CỬA HÀNG VẬT PHẨM</h3>
+          <button class="btn-text" (click)="openShop()">Xem tất cả</button>
+        </div>
+        <div class="shop-items">
+          <div class="shop-item" *ngFor="let item of shopItems.slice(0, 3)">
+            <div class="item-icon"><i [class]="item.icon_name || 'fas fa-box'"></i></div>
+            <div class="item-info">
+              <h5>{{ item.name }}</h5>
+              <div class="item-price">{{ item.price_gems }} <i class="fas fa-gem"></i></div>
+            </div>
+            <button class="btn-buy-mini" (click)="purchaseItem(item)">ĐỔI</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEADERBOARD PREVIEW (GOLD BOARD) -->
+      <section class="leaderboard-preview">
+        <div class="section-header">
+          <h3>BẢNG VÀNG KHỐI {{ activeGrade }}</h3>
+          <span class="header-badge">TOP 10</span>
+        </div>
+        <div class="ranking-list">
+          <div class="ranking-placeholder" *ngIf="leaderboard.length === 0">
+            <p>Đang tìm kiếm dũng sĩ...</p>
+          </div>
+          
+          <div class="rank-card" 
+               *ngFor="let student of leaderboard.slice(0, 10); let i = index"
+               [class.top-1]="i === 0"
+               [class.top-2]="i === 1"
+               [class.top-3]="i === 2">
+            
+            <div class="rank-pos">
+              <i class="fas fa-crown" *ngIf="i === 0"></i>
+              <i class="fas fa-medal" *ngIf="i === 1 || i === 2"></i>
+              <span *ngIf="i > 2">#{{ i + 1 }}</span>
+            </div>
+
+            <div class="rank-user">
+                <img class="rank-avatar" [src]="'https://ui-avatars.com/api/?name=' + student.username + '&background=random&color=fff'" alt="">
+                <div class="user-info">
+                    <span class="user-name">{{ student.username }}</span>
+                    <span class="user-rank-title">{{ student.rank || 'Tập Sự' }}</span>
+                </div>
+            </div>
+
+            <div class="user-score">
+                <span class="xp-val">{{ student.total_xp }}</span>
+                <span class="xp-unit">XP</span>
+            </div>
+            <a class="btn-pvp-challenge" [routerLink]="['/pvp']" title="Thách đấu">
+              <i class="fas fa-khanda"></i>
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ASCENSION TOWER MODAL -->
+<div class="modal-overlay" *ngIf="showTowerModal">
+  <div class="tower-modal animate-zoom">
+    <button class="btn-close-modal" (click)="showTowerModal = false"><i class="fas fa-times"></i></button>
+    
+    <div class="tower-header">
+      <div class="grade-bubble">Khối {{ activeGrade }}</div>
+      <i class="fas fa-mountain header-icon"></i>
+      <h3>THÁP TRI THỨC</h3>
+      <p>Chinh phục 10 tầng để nhận rương báu!</p>
+    </div>
+
+    <div class="tower-map">
+      <div class="tower-step" *ngFor="let floor of towerFloors.slice().reverse()" 
+           [class.locked]="!floor.unlocked" 
+           [class.completed]="floor.completed"
+           [class.active]="floor.unlocked && !floor.completed"
+           (click)="startFloor(floor)">
+        
+        <div class="step-icon">
+          <i class="fas fa-lock" *ngIf="!floor.unlocked"></i>
+          <i class="fas fa-check" *ngIf="floor.completed"></i>
+          <i class="fas fa-bolt" *ngIf="floor.unlocked && !floor.completed && floor.level < 10"></i>
+          <i class="fas fa-crown" *ngIf="floor.unlocked && !floor.completed && floor.level === 10"></i>
+        </div>
+        
+        <div class="step-content">
+          <h4>{{ floor.label }}</h4>
+          <span class="difficulty-tag" [class]="'diff-' + floor.level">
+            {{ floor.level <= 3 ? 'DỄ' : (floor.level <= 7 ? 'TRUNG BÌNH' : 'KHÓ') }}
+          </span>
+        </div>
+
+        <div class="step-reward" *ngIf="floor.unlocked && !floor.completed">
+          <i class="fas fa-gem"></i>
+          <span>+{{ 5 + floor.level }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INVENTORY MODAL -->
+<div class="modal-overlay" *ngIf="showInventoryModal">
+  <div class="inventory-modal animate-zoom">
+    <button class="btn-close-modal" (click)="showInventoryModal = false"><i class="fas fa-times"></i></button>
+    
+    <div class="modal-header">
+      <div class="header-icon-wrapper">
+        <i class="fas fa-briefcase header-icon"></i>
+      </div>
+      <h3>BALO CỦA BẠN</h3>
+      <div class="header-divider"></div>
+      <p>Trang bị và vật phẩm hỗ trợ hành trình</p>
+    </div>
+
+    <div class="inventory-grid">
+      <div class="inventory-placeholder" *ngIf="inventoryItems.length === 0">
+        <i class="fas fa-box-open"></i>
+        <p>Balo của bạn đang trống. Hãy ghé Cửa hàng nhé!</p>
+        <button class="btn-text" (click)="showInventoryModal = false; openShop()">Đến Cửa Hàng</button>
+      </div>
+
+      <div class="inventory-item-card" *ngFor="let entry of inventoryItems">
+        <div class="item-visual">
+          <i [class]="entry.item.icon_name"></i>
+          <span class="qty-badge">x{{ entry.quantity }}</span>
+        </div>
+        <div class="item-details">
+          <h4>{{ entry.item.name }}</h4>
+          <p>{{ entry.item.description }}</p>
+          <div class="item-status" *ngIf="entry.item.item_type === 'STREAK_FREEZE'">
+            <span class="status-active"><i class="fas fa-check-circle"></i> Sẵn sàng bảo vệ Streak</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DAILY QUEST MODAL (PARCHMENT THEME) -->
+<div class="modal-overlay" *ngIf="showQuestModal">
+  <div class="parchment-scroll animate-scroll-open">
+    <button class="btn-close-parchment" (click)="closeQuest()"><i class="fas fa-times"></i></button>
+    
+    <div class="parchment-content" *ngIf="currentQuest && !questResult">
+      <header class="p-header">
+        <div class="p-meta">KHỐI {{ activeGrade }} • TẦNG {{ currentQuest.floor_level }}</div>
+        <h2>{{ currentQuest.title }}</h2>
+      </header>
+
+      <div class="p-body">
+        <div class="quest-text-box">
+          <div class="quest-text" [innerHTML]="currentQuest.question_text | markdownRender"></div>
+        </div>
+        
+        <div class="options-list">
+          <button *ngFor="let opt of ['A','B','C','D']" 
+                  class="option-btn" 
+                  [class.selected]="selectedAnswer === opt"
+                  (click)="selectedAnswer = opt">
+            <span class="opt-id">{{ opt }}</span>
+            <span class="opt-text" [innerHTML]="currentQuest.options[opt] | markdownRender"></span>
+          </button>
+        </div>
+      </div>
+
+      <footer class="p-footer">
+        <button class="btn-submit-quest" [disabled]="!selectedAnswer" (click)="submitAnswer()">
+          XÁC NHẬN CÂU TRẢ LỜI
+        </button>
+        <p class="reward-notice" *ngIf="!bonusMessage"><i class="fas fa-info-circle"></i> Vượt tầng để tiến lên đỉnh tháp!</p>
+        <p class="bonus-msg" *ngIf="bonusMessage">{{ bonusMessage }}</p>
+      </footer>
+    </div>
+
+    <!-- QUEST RESULT OVERLAY -->
+    <div class="parchment-result animate-fade-in" *ngIf="questResult">
+        <div class="result-content" [class.success]="questResult.success">
+            <div class="result-icon-wrapper">
+                <i class="fas" [class.fa-award]="questResult.success" [class.fa-heart-broken]="!questResult.success"></i>
+            </div>
+            <h3>{{ questResult.success ? 'CHIẾN THẮNG!' : 'HÃY THỬ LẠI' }}</h3>
+            <p class="result-msg">{{ questResult.msg }}</p>
+            
+            <div class="result-rewards" *ngIf="questResult.success">
+                <div class="reward-badge xp">
+                    <i class="fas fa-bolt"></i> +{{ questResult.xp }} XP
+                </div>
+                <div class="reward-badge gems">
+                    <i class="fas fa-gem"></i> +{{ questResult.gems }} GEMS
+                </div>
+            </div>
+
+            <button class="btn-result-action" (click)="closeQuest()">
+                {{ questResult.success ? 'TIẾP TỤC HÀNH TRÌNH' : 'QUAY LẠI TẦNG THÁP' }}
+            </button>
+        </div>
+    </div>
+  </div>
+</div>

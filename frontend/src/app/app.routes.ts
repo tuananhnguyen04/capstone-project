@@ -18,6 +18,8 @@ export const routes: Routes = [
   { path: 'chat/:id', loadComponent: () => import('./chat/chat.component').then(m => m.ChatComponent), canActivate: [authGuard] },
   { path: 'explore', loadComponent: () => import('./explore/explore.component').then(m => m.ExploreComponent), canActivate: [authGuard] },
   { path: 'quiz-practice/:subjectId/:docId', loadComponent: () => import('./quiz-practice/quiz-practice.component').then(m => m.QuizPracticeComponent), canActivate: [authGuard] },
+  { path: 'arena', loadComponent: () => import('./arena/arena.component').then(m => m.ArenaComponent), canActivate: [authGuard] },
+  { path: 'pvp', loadChildren: () => import('./pvp/pvp.routes').then(m => m.PVP_ROUTES), canActivate: [authGuard] },
   {
     path: 'admin',
     canActivate: [authGuard, adminGuard],

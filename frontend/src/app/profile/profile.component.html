@@ -11,7 +11,7 @@
         <a (click)="onQuizSelect()">Quiz</a>
       </div>
       <div class="nav-tools">
-        <button class="btn-tool" title="Thông báo"><i class="fas fa-bell"></i></button>
+        <app-pvp-notification-bell></app-pvp-notification-bell>
         <div class="points-badge"><i class="fas fa-fire"></i> {{streak}}</div>
         <div class="user-avatar-small active" routerLink="/profile">
           <img src="https://ui-avatars.com/api/?name={{userName}}&background=5C57D9&color=fff" alt="Avatar">

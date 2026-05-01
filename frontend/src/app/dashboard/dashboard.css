@@ -1,8 +1,3 @@
-/* ==========================================
-   AI TUTOR DASHBOARD — Exercism-Inspired CSS
-   ========================================== */
-
-/* --- Design Tokens (from Exercism source) --- */
 :host {
   --ex-navy: #1B1E32;
   --ex-purple: #5C57D9;
@@ -101,6 +96,12 @@
 .nav-links a.insider {
   color: var(--ex-purple);
   background: var(--ex-purple-lt);
+  font-weight: 600;
+}
+
+.nav-links a.arena-link {
+  color: #d97706;
+  /* Amber color for Arena */
   font-weight: 600;
 }
 
@@ -358,6 +359,12 @@
 .qi.red {
   background: #fef2f2;
   color: #ef4444;
+}
+
+.qi.gold {
+  background: #fffbeb;
+  color: #d97706;
+  box-shadow: 0 0 10px rgba(217, 119, 6, 0.2);
 }
 
 /* ===== TRACKS / SUBJECTS SECTION ===== */

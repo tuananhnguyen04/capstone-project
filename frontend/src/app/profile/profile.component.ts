@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../core/services/auth.service';
 import { SubjectService, Subject } from '../core/services/subject.service';
 import { Router } from '@angular/router';
+import { PvpNotificationBellComponent } from '../core/components/pvp-notification-bell/pvp-notification-bell.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, PvpNotificationBellComponent],
   templateUrl: './profile.component.html',
   styleUrls: ['./profile.component.css']
 })

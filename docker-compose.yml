@@ -43,6 +43,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-password}
       DB_HOST: db
       DB_PORT: "3306"
+    env_file:
+      - .env
     ports:
       - "8000:8000"
     volumes:

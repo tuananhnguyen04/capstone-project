@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from .models import DailyQuest, Badge, UserBadge
-from .serializers import DailyQuestSerializer, LeaderboardSerializer, UserBadgeSerializer
+from .serializers import DailyQuestSerializer, LeaderboardSerializer, UserBadgeSerializer, UserInventorySerializer
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
@@ -18,19 +18,19 @@ class DailyQuestView(generics.GenericAPIView):
 
     def get(self, request):
         today = date.today()
-        grade = request.user.grade_level
-        quests = DailyQuest.objects.filter(date=today, grade_level=grade)
+        # Respect 'grade' param from frontend, fallback to user's profile grade
+        grade = request.query_params.get('grade', request.user.grade_level)
+        
+        quests = DailyQuest.objects.filter(date=today, grade_level=grade).order_by('floor_level', '?')
         
         if not quests.exists():
-            # Fallback to the latest available quests
             latest_date = DailyQuest.objects.filter(grade_level=grade).order_by('-date').values_list('date', flat=True).first()
             if latest_date:
-                quests = DailyQuest.objects.filter(date=latest_date, grade_level=grade)
+                quests = DailyQuest.objects.filter(date=latest_date, grade_level=grade).order_by('floor_level', '?')
             
         if not quests.exists():
-            return Response({"error": "No quests found for your grade level."}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"error": f"Không có câu hỏi cho khối {grade}."}, status=status.HTTP_404_NOT_FOUND)
             
-        # Check completed quests for today
         completed_ids = request.user.completed_quests if request.user.last_quest_date == today else []
         
         serializer = self.get_serializer(quests, many=True)
@@ -43,13 +43,13 @@ class DailyQuestView(generics.GenericAPIView):
         # AI Service pushes new quests here
         serializer = self.get_serializer(data=request.data)
         if serializer.is_valid():
-            subject_id = request.data.get('subject')
             today = date.today()
-            # Update or create for today and subject
+            # Identify uniquely by date, grade, floor, and title (for variants)
             quest, created = DailyQuest.objects.update_or_create(
                 date=today,
-                subject_id=subject_id,
                 grade_level=request.data.get('grade_level', 12),
+                floor_level=request.data.get('floor_level', 1),
+                title=request.data.get('title'),
                 defaults=serializer.validated_data
             )
             return Response(self.get_serializer(quest).data, status=status.HTTP_201_CREATED)
@@ -80,36 +80,78 @@ class SubmitQuestView(generics.GenericAPIView):
         is_correct = quest.correct_answer.upper() == answer.upper()
         
         if is_correct:
-            # Update points
-            user.points += 10
-            
-            # Update completion tracking
-            user.completed_quests.append(int(quest_id))
-            
-            # Update streak
-            if user.last_quest_date == today - timedelta(days=1):
-                # Only increment streak on the first quest of the day
-                if len(user.completed_quests) == 1:
-                    user.streak += 1
-            elif user.last_quest_date != today:
-                user.streak = 1
+            if quest.floor_level > 1:
+                completed_today_ids = user.completed_quests if user.last_quest_date == today else []
+                # Find the floor level of the previously completed quests today
+                completed_floors = DailyQuest.objects.filter(id__in=completed_today_ids, date=today).values_list('floor_level', flat=True)
                 
+                if (quest.floor_level - 1) not in completed_floors:
+                    return Response({"error": f"Bạn phải hoàn thành Tầng {quest.floor_level - 1} trước!"}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Scaling rewards based on floor
+            xp_reward = 10 + (quest.floor_level * 2)
+            gem_reward = 5 + quest.floor_level
+            
+            # Floor 10 Bonus
+            if quest.floor_level == 10:
+                gem_reward += 50
+                bonus_msg = "🏆 PHÁ ĐẢO THÁP TRI THỨC! +50 Gems Bonus!"
+            else:
+                bonus_msg = None
+
+            user.total_xp += xp_reward
+            user.gems += gem_reward
+            
+            # Update completion tracking with full re-assignment for JSONField persistence
+            if user.last_quest_date != today:
+                user.completed_quests = [int(quest_id)]
+            else:
+                # Re-assign to ensure Django detects the change in JSONField
+                current_completed = list(user.completed_quests)
+                if int(quest_id) not in current_completed:
+                    current_completed.append(int(quest_id))
+                user.completed_quests = current_completed
+            
+            # Sync user's grade level with the quest they just conquered
+            user.grade_level = quest.grade_level
+            
+            # ─────────────────────────────────────────────────
+            # STREAK ENGINE
+            # ─────────────────────────────────────────────────
+            if user.last_quest_date == today - timedelta(days=1):
+                if len(user.completed_quests) == 1:
+                    user.current_streak += 1
+            elif user.last_quest_date == today:
+                pass
+            else:
+                freeze_item = UserInventory.objects.filter(user=user, item__item_type='STREAK_FREEZE', quantity__gt=0).first()
+                if freeze_item:
+                    freeze_item.quantity -= 1
+                    freeze_item.save()
+                    user.current_streak += 1
+                else:
+                    user.current_streak = 1
+            
+            if user.current_streak > user.max_streak:
+                user.max_streak = user.current_streak
+            
             user.last_quest_date = today
             
-            # Update Rank
-            if user.points >= 1000: user.rank = "Hiền Triết"
-            elif user.points >= 500: user.rank = "Chiến Binh"
-            elif user.points >= 100: user.rank = "Học Giả"
-            else: user.rank = "Tập Sự"
+            # Update Rank using centralized logic
+            user.update_rank(commit=False)
             
             user.save()
             
             return Response({
                 "status": "correct",
-                "points_earned": 10,
-                "current_points": user.points,
-                "streak": user.streak,
+                "xp_earned": xp_reward,
+                "gems_earned": gem_reward,
+                "current_xp": user.total_xp,
+                "current_gems": user.gems,
+                "streak": user.current_streak,
                 "rank": user.rank,
+                "floor": quest.floor_level,
+                "bonus_message": bonus_msg,
                 "explanation": quest.explanation
             })
         else:
@@ -119,9 +161,14 @@ class SubmitQuestView(generics.GenericAPIView):
             })
 
 class LeaderboardView(generics.ListAPIView):
-    queryset = User.objects.order_by('-points')[:10]
     serializer_class = LeaderboardSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        grade = self.request.query_params.get('grade')
+        if grade:
+            return User.objects.filter(grade_level=grade).order_by('-total_xp')[:10]
+        return User.objects.order_by('-total_xp')[:10]
 
 class UserBadgesView(generics.ListAPIView):
     serializer_class = UserBadgeSerializer
@@ -129,3 +176,57 @@ class UserBadgesView(generics.ListAPIView):
 
     def get_queryset(self):
         return UserBadge.objects.filter(user=self.request.user)
+
+# ─────────────────────────────────────────────────
+# STORE & PURCHASE (Gamification 2.0)
+# ─────────────────────────────────────────────────
+from .models import StoreItem, UserInventory
+from .serializers import StoreItemSerializer
+
+class StoreItemListView(generics.ListAPIView):
+    queryset = StoreItem.objects.filter(is_active=True)
+    serializer_class = StoreItemSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+class UserInventoryListView(generics.ListAPIView):
+    serializer_class = UserInventorySerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return UserInventory.objects.filter(user=self.request.user, quantity__gt=0)
+
+class PurchaseItemView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        item_id = request.data.get('item_id')
+        
+        try:
+            item = StoreItem.objects.get(id=item_id, is_active=True)
+        except StoreItem.DoesNotExist:
+            return Response({"error": "Vật phẩm không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
+            
+        if user.gems < item.price_gems:
+            return Response({"error": "Bạn không đủ Gem để mua vật phẩm này."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        # Quay vòng thanh toán
+        user.gems -= item.price_gems
+        user.save()
+        
+        # Thêm vào kho đồ
+        inventory_item, created = UserInventory.objects.get_or_create(
+            user=user,
+            item=item,
+            defaults={'quantity': 1}
+        )
+        if not created:
+            inventory_item.quantity += 1
+            inventory_item.save()
+            
+        return Response({
+            "status": "success",
+            "message": f"Đã mua thành công {item.name}!",
+            "remaining_gems": user.gems,
+            "item_name": item.name
+        })

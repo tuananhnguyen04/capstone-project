@@ -8,7 +8,7 @@ User = get_user_model()
 class CustomUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'role', 'first_name', 'last_name')
+        fields = ('id', 'username', 'email', 'role', 'first_name', 'last_name', 'total_xp', 'gems', 'current_streak', 'max_streak', 'rank', 'grade_level')
 
 class RegisterSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(

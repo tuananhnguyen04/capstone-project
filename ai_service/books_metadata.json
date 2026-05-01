@@ -1,0 +1,17 @@
+{
+  "Toan_12": {
+    "offset": 8,
+    "description": "Toán lớp 12 - Kết nối tri thức. Trang in 1 = Trang PDF 9."
+  },
+  "Ly_12": {
+    "offset": 0,
+    "description": "Vật lý lớp 12. Trang in 29 = Trang PDF 29."
+  },
+  "Hoa_12": {
+    "offset": 12,
+    "description": "Hóa học lớp 12. Trang in 1 = Trang PDF 13."
+  },
+  "default": {
+    "offset": 0
+  }
+}
