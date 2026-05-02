@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ViewChild, ElementRef, AfterViewChecked, ChangeDetectorRef, PLATFORM_ID } from '@angular/core';
+import { Component, OnInit, OnChanges, SimpleChanges, inject, ViewChild, ElementRef, AfterViewChecked, ChangeDetectorRef, PLATFORM_ID, Input } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -31,7 +31,7 @@ export interface ChatMessage {
   templateUrl: './chat.component.html',
   styleUrls: ['./chat.component.css']
 })
-export class ChatComponent implements OnInit, AfterViewChecked {
+export class ChatComponent implements OnInit, OnChanges, AfterViewChecked {
   @ViewChild('scrollContainer') private scrollContainer!: ElementRef;
   @ViewChild('messageInput') private messageInput!: ElementRef;
 
@@ -46,6 +46,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
   threads: ChatThread[] = [];
   currentThreadId: string | null = null;
+  pathId: number | null = null; // [NEW] Lưu trữ ID lộ trình hiện tại
 
   isLoading: boolean = false;
   showDeleteModal: boolean = false; // [NEW] Flag for premium deletion modal
@@ -56,6 +57,11 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   isInitialLoading: boolean = true; // Flag for first subject fetch
   errorLoading: boolean = false; // Flag for fetch errors
   debugMessage: string = ''; // Chứa lỗi runtime để in thẳng lên màn hình
+  private hasStartedAutoMessage: boolean = false; // [NEW] Tránh gửi auto message nhiều lần
+
+  @Input() isEmbedded: boolean = false;
+  @Input() subjectId: number | null = null;
+  @Input() lessonContext: string | null = null;
 
   isSidebarVisible: boolean = true;
   isBookPanelOpen: boolean = false;
@@ -135,24 +141,47 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   private cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
-    // [FIX SSR] Cho phép nạp dữ liệu ngay lập tức.
-    // Trên Server: fetch qua Docker service "backend:8000".
-    // Trên Client: dùng dữ liệu từ TransferState, tránh fetch lại lần 2.
-    this.route.params.subscribe({
-      next: (params) => {
-        const id = params['id'];
-        if (id) {
-          this.loadSubject(Number(id));
-        }
-      },
-      error: (e) => {
-        this.isInitialLoading = false;
-        this.errorLoading = true;
-        this.debugMessage = 'Lỗi Route Observable: ' + e.toString();
-        this.cdr.detectChanges();
+    // [NEW] Lấy pathId từ query params (ví dụ: ?pathId=2)
+    this.route.queryParamMap.subscribe(params => {
+      const pId = params.get('pathId');
+      if (pId) {
+        this.pathId = Number(pId);
       }
     });
-    this.loadThreads();
+
+    if (isPlatformBrowser(this.platformId)) {
+      if (this.isEmbedded && this.subjectId) {
+        this.loadSubject(Number(this.subjectId));
+      } else {
+        this.route.params.subscribe({
+          next: (params) => {
+            const id = params['id'];
+            if (id) {
+              this.loadSubject(Number(id));
+            }
+          },
+          error: (e) => {
+            this.isInitialLoading = false;
+            this.errorLoading = true;
+            this.debugMessage = 'Lỗi Route Observable: ' + e.toString();
+            this.cdr.detectChanges();
+          }
+        });
+      }
+      this.loadThreads();
+    } else {
+      // Nếu là server, tắt loading ngay để không bị kẹt skeleton vô tận
+      this.isInitialLoading = false;
+    }
+  }
+  
+  ngOnChanges(changes: SimpleChanges): void {
+    // [FIX] Nếu subjectId được truyền vào sau khi component đã init (do async load ở cha)
+    if (isPlatformBrowser(this.platformId) && this.isEmbedded && changes['subjectId'] && changes['subjectId'].currentValue) {
+      if (!this.subject || this.subject.id !== Number(this.subjectId)) {
+        this.loadSubject(Number(this.subjectId));
+      }
+    }
   }
 
   ngAfterViewChecked() {
@@ -236,6 +265,16 @@ export class ChatComponent implements OnInit, AfterViewChecked {
           this.selectDocument(result.documents[0]);
         } else {
           this._loadHistoryAndFocus();
+        }
+
+        // [NEW] Tự động bắt đầu bài giảng nếu ở chế độ nhúng (Lesson View)
+        if (this.isEmbedded && this.lessonContext && !this.hasStartedAutoMessage) {
+          this.hasStartedAutoMessage = true;
+          // Đợi một chút để UI ổn định rồi mới gửi
+          setTimeout(() => {
+            this.newMessage = this.lessonContext || '';
+            this.sendMessage();
+          }, 500);
         }
       },
       error: (err) => {

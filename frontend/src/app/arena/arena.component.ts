@@ -47,6 +47,7 @@ export class ArenaComponent implements OnInit {
   showTowerModal = false;
   showQuestModal = false;
   showInventoryModal = false;
+  showPvpModal = false;
   
   currentQuest: any = null;
   selectedAnswer: string = '';

@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from ..models import Battle
 from ..serializers import BattleListSerializer, BattleDetailSerializer
+from ..services import battle_logic
 
 
 class BattleStatusView(APIView):
@@ -24,11 +25,16 @@ class BattleStatusView(APIView):
         if request.user not in [battle.challenger, battle.opponent]:
             return Response({'error': 'Không có quyền truy cập.'}, status=403)
 
+        # [SELF-HEALING] If stuck in_progress but has 2 results, finalize now
+        if battle.status == Battle.STATUS_IN_PROGRESS and battle.results.count() >= 2:
+            battle_logic.finalize_battle(battle)
+            battle.refresh_from_db()
+
         data = {
             'status':     battle.status,
             'winner':     battle.winner.username if battle.winner else None,
             'is_draw':    battle.is_draw,
-            'result_count': battle.results.count(),  # 0, 1, or 2
+            'result_count': battle.results.count(),
         }
 
         # Include scores when completed

@@ -1,19 +1,66 @@
 from rest_framework import serializers
-from .models import Quiz, Question, QuizSubmission
+from .models import Quiz, Question, Answer, QuizSubmission
+
+
+class AnswerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Answer
+        fields = ['id', 'answer_text', 'order_num']
+        # KHÔNG expose is_correct cho client khi làm bài
+
+
+class AnswerWithCorrectSerializer(serializers.ModelSerializer):
+    """Dùng sau khi submit — trả về đáp án đúng để hiển thị kết quả."""
+    class Meta:
+        model = Answer
+        fields = ['id', 'answer_text', 'is_correct', 'order_num']
+
 
 class QuestionSerializer(serializers.ModelSerializer):
+    answers = AnswerSerializer(many=True, read_only=True)
+
     class Meta:
         model = Question
-        fields = ['id', 'question_text', 'question_type', 'order_num']
+        fields = ['id', 'question_text', 'question_type', 'chapter_title', 'order_num', 'answers']
+
+
+class QuestionWithAnswerSerializer(serializers.ModelSerializer):
+    """Dùng sau khi submit — bao gồm đáp án đúng và giải thích."""
+    answers = AnswerWithCorrectSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Question
+        fields = ['id', 'question_text', 'question_type', 'chapter_title', 'order_num', 'answers', 'explanation']
+
 
 class QuizSerializer(serializers.ModelSerializer):
     questions = QuestionSerializer(many=True, read_only=True)
+    question_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Quiz
-        fields = ['id', 'subject', 'title', 'description', 'difficulty', 'questions']
+        fields = [
+            'id', 'subject', 'quiz_type', 'title', 'description',
+            'difficulty', 'passing_score', 'chapter_coverage',
+            'question_count', 'questions'
+        ]
+
+    def get_question_count(self, obj):
+        return obj.questions.count()
+
 
 class QuizSubmissionSerializer(serializers.ModelSerializer):
     class Meta:
         model = QuizSubmission
-        fields = ['id', 'user', 'quiz', 'score', 'submitted_at']
-        read_only_fields = ['user', 'submitted_at']
+        fields = ['id', 'user', 'quiz', 'score', 'answers_data', 'wrong_chapters', 'passed', 'submitted_at']
+        read_only_fields = ['user', 'submitted_at', 'score', 'wrong_chapters', 'passed']
+
+
+class PreTestSubmitSerializer(serializers.Serializer):
+    """Serializer cho API nộp bài pre-test."""
+    quiz_id = serializers.IntegerField()
+    # {"question_id": answer_id, "3": 12, "4": 15, ...}
+    answers = serializers.DictField(
+        child=serializers.IntegerField(),
+        help_text="Map question_id -> answer_id"
+    )

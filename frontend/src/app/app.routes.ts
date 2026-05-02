@@ -1,9 +1,8 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './login/login.component';
-import { Dashboard } from './dashboard/dashboard';
+import { RegisterComponent } from './register/register.component';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
-import { RegisterComponent } from './register/register.component';
 
 export const routes: Routes = [
   {
@@ -18,8 +17,19 @@ export const routes: Routes = [
   { path: 'chat/:id', loadComponent: () => import('./chat/chat.component').then(m => m.ChatComponent), canActivate: [authGuard] },
   { path: 'explore', loadComponent: () => import('./explore/explore.component').then(m => m.ExploreComponent), canActivate: [authGuard] },
   { path: 'quiz-practice/:subjectId/:docId', loadComponent: () => import('./quiz-practice/quiz-practice.component').then(m => m.QuizPracticeComponent), canActivate: [authGuard] },
+  
+  // Arena & PvP
   { path: 'arena', loadComponent: () => import('./arena/arena.component').then(m => m.ArenaComponent), canActivate: [authGuard] },
   { path: 'pvp', loadChildren: () => import('./pvp/pvp.routes').then(m => m.PVP_ROUTES), canActivate: [authGuard] },
+  
+  // Diagnostic Test & Learning Path
+  { path: 'select-subject', loadComponent: () => import('./select-subject/select-subject').then(m => m.SelectSubject), canActivate: [authGuard] },
+  { path: 'pre-test/:subjectId', loadComponent: () => import('./pre-test/pre-test').then(m => m.PreTest), canActivate: [authGuard] },
+  { path: 'pre-test/result/:submissionId', loadComponent: () => import('./pre-test-result/pre-test-result').then(m => m.PreTestResult), canActivate: [authGuard] },
+  { path: 'learning-path/:pathId', loadComponent: () => import('./learning-path/learning-path').then(m => m.LearningPathView), canActivate: [authGuard] },
+  { path: 'learning-path/:pathId/lesson/:itemId', loadComponent: () => import('./lesson-view/lesson-view').then(m => m.LessonView), canActivate: [authGuard] },
+  { path: 'learning-path/:pathId/quiz/:itemId', loadComponent: () => import('./post-test/post-test').then(m => m.PostTest), canActivate: [authGuard] },
+
   {
     path: 'admin',
     canActivate: [authGuard, adminGuard],

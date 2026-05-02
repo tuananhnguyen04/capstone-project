@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from apps.gamification.models import DailyQuest
 from ..models import Battle, BattleResult
 from ..serializers import BattleDetailSerializer, SubmitAnswersSerializer
-from ..services import redis_client, scoring
+from ..services import redis_client, scoring, battle_logic
 
 
 class BattleDetailView(APIView):
@@ -131,75 +131,21 @@ class BattleSubmitView(APIView):
         redis_client.mark_player_submitted(battle.id, user.id)
 
         # Check if BOTH players have submitted → finalize
-        if redis_client.both_players_submitted(battle.id, battle.challenger_id, battle.opponent_id):
-            return self._finalize_battle(battle)
+        # [FIX] Add DB-level fallback (results.count()) in case Redis is unavailable or out of sync
+        if redis_client.both_players_submitted(battle.id, battle.challenger_id, battle.opponent_id) or battle.results.count() >= 2:
+            outcome = battle_logic.finalize_battle(battle)
+            if outcome['status'] == 'completed':
+                results = outcome['results']
+                return Response({
+                    'status':    'completed',
+                    'winner':    outcome['winner'],
+                    'is_draw':   outcome['is_draw'],
+                    'your_score':    results.get(user.id).score if results.get(user.id) else 0,
+                    'opponent_score': next(r.score for r in results.values() if r.player_id != user.id),
+                })
 
         return Response({
             'status': 'submitted',
             'message': 'Đã nộp bài! Đang chờ đối thủ hoàn thành...',
             'your_score': result_data['score'],
-        })
-
-    def _finalize_battle(self, battle: Battle) -> Response:
-        """Compare results, set winner, award rewards/penalties, and return final outcome."""
-        from django.db import transaction
-        from django.db.models import F
-
-        with transaction.atomic():
-            # Lock the battle record to prevent race conditions
-            battle = Battle.objects.select_for_update().get(pk=battle.id)
-            
-            if battle.status == Battle.STATUS_COMPLETED:
-                return Response({'status': 'completed', 'message': 'Trận đấu đã được xử lý.'})
-
-            results = list(battle.results.select_related('player').all())
-            if len(results) < 2:
-                return Response({'status': 'submitted', 'message': 'Đang xử lý kết quả...'})
-
-            result_map = {r.player_id: r for r in results}
-            r_challenger = result_map.get(battle.challenger_id)
-            r_opponent   = result_map.get(battle.opponent_id)
-
-            winner_result = scoring.determine_winner(r_challenger, r_opponent)
-            
-            battle.status = Battle.STATUS_COMPLETED
-            battle.winner = winner_result.player if winner_result else None
-            battle.save(update_fields=['status', 'winner'])
-
-            # ─────────────────────────────────────────────────
-            # REWARDS & PENALTIES
-            # ─────────────────────────────────────────────────
-            winner = battle.winner
-            
-            if winner:
-                loser = battle.opponent if winner == battle.challenger else battle.challenger
-                w_result = result_map.get(winner.id)
-                
-                # Winner: +Score as XP, +10 Gems
-                winner.total_xp += w_result.score
-                winner.gems += 10
-                winner.update_rank(commit=False)
-                winner.save(update_fields=['total_xp', 'gems', 'rank'])
-                
-                # Loser: -50 XP (clamped at 0)
-                loser.total_xp = max(0, loser.total_xp - 50)
-                loser.update_rank(commit=False)
-                loser.save(update_fields=['total_xp', 'rank'])
-            else:
-                # Draw: Each gets 50% score as XP
-                for res in results:
-                    p = res.player
-                    p.total_xp += int(res.score * 0.5)
-                    p.update_rank(commit=False)
-                    p.save(update_fields=['total_xp', 'rank'])
-
-            # Cleanup Redis
-            redis_client.cleanup_battle(battle.id, battle.challenger_id, battle.opponent_id)
-
-        return Response({
-            'status':    'completed',
-            'winner':    battle.winner.username if battle.winner else None,
-            'is_draw':   battle.winner is None,
-            'your_score':    result_map.get(self.request.user.id).score if result_map.get(self.request.user.id) else 0,
-            'opponent_score': next(r.score for r in results if r.player_id != self.request.user.id),
         })

@@ -1,0 +1,141 @@
+<div class="learning-path-page" *ngIf="learningPath">
+  
+  <!-- Ambient background glow -->
+  <div class="ambient-glow bg-blue"></div>
+  <div class="ambient-glow bg-purple"></div>
+
+  <!-- ══════ TOP HEADER ══════ -->
+  <header class="path-header animate-entrance">
+    <div class="header-content">
+      <div class="status-badge">
+        <span class="pulse-dot"></span>
+        Hệ thống phân tích hoàn tất
+      </div>
+      <h1 class="path-title">
+        Lộ trình học <span class="highlight">{{ learningPath.subject?.name }}</span>
+      </h1>
+      
+      <div class="path-meta">
+        <div class="meta-item">
+          <div class="meta-icon"><i class="fas fa-chess-knight"></i></div>
+          <div class="meta-text">
+            <span>Chiến lược AI</span>
+            <strong>{{ getStrategyLabel(learningPath.strategy) }}</strong>
+          </div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-icon"><i class="fas fa-graduation-cap"></i></div>
+          <div class="meta-text">
+            <span>Trình độ</span>
+            <strong>THPT (Lớp {{ learningPath.subject?.grade_level }})</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Score Sphere -->
+    <div class="score-card">
+      <div class="score-sphere">
+        <svg viewBox="0 0 100 100" class="score-ring">
+          <circle cx="50" cy="50" r="45" class="ring-track"></circle>
+          <circle cx="50" cy="50" r="45" class="ring-progress" 
+                  [style.stroke-dashoffset]="283 - (learningPath.pre_test_score / 100 * 283)"></circle>
+        </svg>
+        <div class="score-value">
+          {{ learningPath.pre_test_score }}<span>%</span>
+        </div>
+        <div class="score-label">Pre-test</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══════ AI ANALYSIS MESSAGE ══════ -->
+  <section class="ai-analysis-card animate-entrance" style="--delay: 100ms">
+    <div class="ai-avatar">
+      <i class="fas fa-robot"></i>
+      <div class="avatar-ring"></div>
+    </div>
+    <div class="ai-message">
+      <h4 class="ai-title">Nhận xét từ AI Evaluator</h4>
+      <p class="ai-text">"{{ learningPath.ai_feedback }}"</p>
+    </div>
+  </section>
+
+  <!-- ══════ OVERALL PROGRESS ══════ -->
+  <section class="progress-section animate-entrance" style="--delay: 200ms">
+    <div class="progress-header">
+      <h3 class="progress-title">Tiến độ hoàn thành</h3>
+      <div class="progress-stats">
+        {{ learningPath.completed_items }} / {{ learningPath.total_items }} Bài
+      </div>
+    </div>
+    <div class="progress-bar-container">
+      <div class="progress-bar-fill" [style.width]="learningPath.progress_percentage + '%'"></div>
+    </div>
+  </section>
+
+  <!-- ══════ THE ROADMAP (TIMELINE) ══════ -->
+  <section class="roadmap-section">
+    <h2 class="roadmap-heading animate-entrance" style="--delay: 300ms">
+      <i class="fas fa-stream"></i> Nội dung Lộ trình
+    </h2>
+
+    <div class="timeline">
+      <div *ngFor="let item of learningPath.items; let i = index" 
+           class="timeline-node animate-entrance"
+           [style.--delay]="(400 + i * 100) + 'ms'"
+           [ngClass]="{
+             'is-completed': item.status === 'COMPLETED',
+             'is-active': item.is_unlocked && item.status !== 'COMPLETED',
+             'is-locked': !item.is_unlocked && item.status !== 'COMPLETED'
+           }">
+        
+        <!-- Timeline Line & Marker -->
+        <div class="node-marker">
+          <div class="marker-circle">
+            <i *ngIf="item.status === 'COMPLETED'" class="fas fa-check"></i>
+            <i *ngIf="!item.is_unlocked && item.status !== 'COMPLETED'" class="fas fa-lock"></i>
+            <span *ngIf="item.is_unlocked && item.status !== 'COMPLETED'" class="pulse-ring"></span>
+          </div>
+          <div class="marker-line" *ngIf="i < learningPath.items.length - 1"></div>
+        </div>
+
+        <!-- Node Content Card -->
+        <div class="node-card" (click)="openItem(item)">
+          <div class="node-index">{{ i + 1 }}</div>
+          
+          <div class="node-details">
+            <div class="node-badges">
+              <span class="badge type-badge" [class.is-quiz]="item.item_type === 'QUIZ'">
+                {{ item.item_type === 'LESSON' ? 'Bài học Lý thuyết' : 'Bài Đánh giá' }}
+              </span>
+              <span class="badge status-badge">
+                {{ item.status === 'COMPLETED' ? 'Đã hoàn thành' : (item.is_unlocked ? 'Sẵn sàng' : 'Khóa') }}
+              </span>
+            </div>
+            
+            <h3 class="node-title">
+              {{ item.item_type === 'LESSON' ? item.lesson?.title : item.quiz?.title }}
+            </h3>
+            <p class="node-desc">
+              {{ item.item_type === 'LESSON' ? item.lesson?.description : item.quiz?.description }}
+            </p>
+          </div>
+
+          <div class="node-action">
+            <button class="action-btn" [disabled]="!item.is_unlocked && item.status !== 'COMPLETED'">
+              <i class="fas" [ngClass]="item.status === 'COMPLETED' ? 'fa-redo' : (item.is_unlocked ? 'fa-play' : 'fa-lock')"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Loading state -->
+<div *ngIf="isLoading" class="loading-full">
+  <div class="spinner"></div>
+</div>

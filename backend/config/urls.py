@@ -92,6 +92,7 @@ urlpatterns = [
     path('api/quiz/', include('apps.quiz.urls')),
     path('api/gamification/', include('apps.gamification.urls')),
     path('api/battle/', include('apps.battle.urls')),
+    path('api/internal/', include('apps.users.internal_urls')),
 ]
 
 from django.conf import settings

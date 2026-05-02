@@ -10,7 +10,7 @@ class CustomUser(AbstractUser):
     full_name = models.CharField(max_length=255, blank=True)
     avatar_url = models.CharField(max_length=500, blank=True)
     
-    # Gamification fields (Gamification 2.0)
+    # Gamification fields (Gamification 2.0 / PvP compatible)
     gems = models.IntegerField(default=0)
     total_xp = models.IntegerField(default=0) # Lifetime progress
     current_streak = models.IntegerField(default=0)
@@ -44,13 +44,93 @@ class CustomUser(AbstractUser):
         return f"{self.username} - {self.role}"
 
 class LearningPath(models.Model):
-    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='learning_path')
-    # Using 'apps.curriculum.Chapter' to avoid circular import if necessary, 
-    # though users doesn't import from curriculum yet.
-    current_chapter = models.ForeignKey('curriculum.Chapter', on_delete=models.SET_NULL, null=True, blank=True)
-    progress_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    """Lộ trình học tập cá nhân hóa — 1 user có nhiều path (mỗi môn 1 path)."""
+    STATUS_CHOICES = [
+        ('ACTIVE', 'Đang học'),
+        ('COMPLETED', 'Đã hoàn thành'),
+        ('PENDING', 'Chờ AI phân tích'),
+    ]
+    user = models.ForeignKey(
+        CustomUser, on_delete=models.CASCADE, related_name='learning_paths'
+    )
+    subject = models.ForeignKey(
+        'subjects.Subject', on_delete=models.CASCADE, related_name='learning_paths', null=True, blank=True
+    )
+    pre_test_score = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True,
+        help_text="Điểm pre-test (%) dùng để tạo lộ trình"
+    )
+    strategy = models.CharField(
+        max_length=20,
+        choices=[('foundation', 'Nền tảng'), ('standard', 'Tiêu chuẩn'), ('advanced', 'Nâng cao')],
+        default='standard',
+        help_text="Chiến lược học do AI chọn"
+    )
+    ai_feedback = models.TextField(
+        blank=True, default='',
+        help_text="Nhận xét cá nhân hóa từ Gemini"
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        unique_together = ('user', 'subject')
+        ordering = ['-created_at']
+
     def __str__(self):
-        return f"Progress for {self.user.username}"
+        return f"{self.user.username} - {self.subject.name if self.subject else 'N/A'} ({self.status})"
+
+class LearningPathItem(models.Model):
+    """Từng bước cụ thể trong lộ trình học (Lesson hoặc Quiz)."""
+    ITEM_TYPES = [
+        ('LESSON', 'Bài học'),
+        ('QUIZ', 'Kiểm tra'),
+    ]
+    learning_path = models.ForeignKey(
+        LearningPath, on_delete=models.CASCADE, related_name='items'
+    )
+    item_type = models.CharField(max_length=10, choices=ITEM_TYPES)
+    lesson = models.ForeignKey(
+        'curriculum.Lesson', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='path_items'
+    )
+    quiz = models.ForeignKey(
+        'quiz.Quiz', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='path_items'
+    )
+    order_num = models.IntegerField(default=0)
+    is_unlocked = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['order_num']
+
+    def __str__(self):
+        label = self.lesson.title if self.lesson else (self.quiz.title if self.quiz else '?')
+        return f"[{self.item_type}] {label} (order={self.order_num})"
+
+class LearningProgress(models.Model):
+    """Tiến trình của user cho từng item trong lộ trình."""
+    STATUS_CHOICES = [
+        ('NOT_STARTED', 'Chưa bắt đầu'),
+        ('IN_PROGRESS', 'Đang học'),
+        ('COMPLETED', 'Hoàn thành'),
+    ]
+    user = models.ForeignKey(
+        CustomUser, on_delete=models.CASCADE, related_name='learning_progress'
+    )
+    learning_path_item = models.ForeignKey(
+        LearningPathItem, on_delete=models.CASCADE, related_name='progress_records'
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='NOT_STARTED')
+    score = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True,
+        help_text="Điểm quiz nếu item là QUIZ"
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('user', 'learning_path_item')
+
+    def __str__(self):
+        return f"{self.user.username} - Item#{self.learning_path_item_id} ({self.status})"

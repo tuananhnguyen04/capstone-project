@@ -195,7 +195,7 @@ async def generate_quiz(request: QuizGenerateRequest):
     # 1. RAG Logic (Giữ nguyên phần đọc PDF)
     if request.lesson_id:
         try:
-            backend_url = os.environ.get("DJANGO_BACKEND_URL", "http://edututor_backend:8000")
+            backend_url = os.environ.get("DJANGO_BACKEND_URL", "http://backend:8000")
             async with httpx.AsyncClient() as client:
                 resp = await client.get(f"{backend_url}/api/curriculum/lessons/{request.lesson_id}/", timeout=10)
                 if resp.status_code == 200:
@@ -245,6 +245,111 @@ async def generate_quiz(request: QuizGenerateRequest):
     except Exception as e:
         print(f"❌ [Quiz Structured Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+# ─────────────────────────────────────────────────
+# Endpoint 3: Generate Diagnostic Pre-Test
+# ─────────────────────────────────────────────────
+
+class PreTestGenerateRequest(BaseModel):
+    subject_name: str
+    grade_level: int = 10
+    num_questions: int = 10
+
+class PreTestQuestion(BaseModel):
+    question: str
+    options: List[str]
+    correct_index: int
+    explanation: str
+    chapter_title: str # Bắt buộc để biết câu hỏi thuộc chương nào
+
+class PreTestResponse(BaseModel):
+    questions: List[PreTestQuestion]
+
+@app.post("/api/v1/generate-pretest")
+async def generate_pretest(request: PreTestGenerateRequest):
+    llm = AgentFactory.get_llm()
+    prompt_text = (
+        f"Bạn là chuyên gia khảo thí môn {request.subject_name} lớp {request.grade_level} tại Việt Nam.\n"
+        f"Hãy soạn một bài kiểm tra đầu vào (Pre-test) gồm đúng {request.num_questions} câu hỏi.\n"
+        "Các câu hỏi phải bao phủ nhiều chương/chủ đề khác nhau của chương trình học.\n"
+        "Mọi công thức toán học BẮT BUỘC phải bọc trong cặp dấu $...$.\n"
+        "Ghi rõ 'chapter_title' cho từng câu hỏi."
+    )
+
+    try:
+        structured_llm = llm.with_structured_output(PreTestResponse)
+        result = await asyncio.to_thread(structured_llm.invoke, prompt_text)
+        
+        return {"questions": [q.model_dump() for q in result.questions]}
+    except Exception as e:
+        print(f"❌ [PreTest Gen Error]: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ─────────────────────────────────────────────────
+# Endpoint 4: Evaluate Pre-Test Results
+# ─────────────────────────────────────────────────
+
+class PreTestEvaluateRequest(BaseModel):
+    user_id: int
+    subject_id: int
+    subject_name: str
+    grade_level: int
+    score: float
+    wrong_chapters: List[str]
+    chapter_scores: dict = {}
+
+@app.post("/api/v1/evaluate-pretest")
+async def evaluate_pretest(request: PreTestEvaluateRequest):
+    llm = AgentFactory.get_llm()
+    
+    prompt_text = (
+        f"Học sinh lớp {request.grade_level} vừa hoàn thành bài test đầu vào môn {request.subject_name}.\n"
+        f"Điểm số: {request.score}/100.\n"
+        f"Các chương yếu (làm sai nhiều): {', '.join(request.wrong_chapters)}.\n"
+        f"Chi tiết điểm từng chương: {json.dumps(request.chapter_scores)}.\n"
+        "Hãy phân tích và đưa ra 1 trong 3 chiến lược học tập: 'foundation' (yếu), 'standard' (trung bình), 'advanced' (giỏi).\n"
+        "Kèm theo một đoạn phản hồi ngắn gọn, khích lệ cho học sinh.\n"
+        "Yêu cầu trả về định dạng JSON: {\"strategy\": \"...\", \"feedback\": \"...\"}"
+    )
+
+    try:
+        # Sử dụng JSON mode hoặc đơn giản là invoke rồi parse
+        resp = await asyncio.to_thread(llm.invoke, prompt_text)
+        content = resp.content
+        
+        # Parse JSON từ content (AI thường trả về markdown code block)
+        import re
+        json_match = re.search(r'\{.*\}', content, re.DOTALL)
+        if json_match:
+            data = json.loads(json_match.group())
+        else:
+            # Fallback nếu không có JSON
+            data = {"strategy": "standard", "feedback": "AI đã ghi nhận kết quả của bạn."}
+
+        # ── QUAN TRỌNG: Gọi ngược về Backend để tạo Learning Path ──
+        backend_url = os.environ.get("DJANGO_BACKEND_URL", "http://backend:8000")
+        internal_key = os.environ.get("INTERNAL_API_KEY", "internal-service-key-2024")
+        
+        async with httpx.AsyncClient() as client:
+            await client.post(
+                f"{backend_url}/api/internal/create-learning-path/",
+                json={
+                    "user_id": request.user_id,
+                    "subject_id": request.subject_id,
+                    "score": request.score,
+                    "strategy": data.get("strategy", "standard"),
+                    "ai_feedback": data.get("feedback", ""),
+                    "wrong_chapters": request.wrong_chapters,
+                    "chapter_scores": request.chapter_scores
+                },
+                headers={"X-Internal-Key": internal_key},
+                timeout=30.0
+            )
+
+        return {"status": "ok", "analysis": data}
+    except Exception as e:
+        print(f"❌ [PreTest Eval Error]: {e}")
+        return {"status": "error", "message": str(e)}
 
 class ExtractTocRequest(BaseModel):
     pdf_path: str = Field(..., description="Đường dẫn file PDF trong container")

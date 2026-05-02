@@ -25,5 +25,8 @@ docker compose exec backend python scripts/init_data.py
 echo 🔄 Dang dong bo cau truc sach giao khoa (Chapters/Lessons)...
 docker compose exec backend python manage.py sync_textbooks
 
+echo 🏰 Dang nap du lieu Dau truong ^& Cua hang...
+docker compose exec backend python seed_arena.py
+
 echo ✨ He thong da san sang! Truy cap http://localhost:4200 de bat dau.
 pause

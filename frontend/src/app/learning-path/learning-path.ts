@@ -1,0 +1,65 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { LearningPathService, LearningPath, LearningPathItem } from '../core/services/learning-path.service';
+
+@Component({
+  selector: 'app-learning-path',
+  standalone: true,
+  imports: [CommonModule, RouterModule],
+  templateUrl: './learning-path.html',
+  styleUrls: ['./learning-path.css']
+})
+export class LearningPathView implements OnInit {
+  pathId!: number;
+  learningPath: LearningPath | null = null;
+  isLoading = true;
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private learningPathService: LearningPathService
+  ) {}
+
+  ngOnInit(): void {
+    this.pathId = Number(this.route.snapshot.paramMap.get('pathId'));
+    this.loadData();
+  }
+
+  loadData() {
+    this.isLoading = true;
+    this.learningPathService.getLearningPathDetail(this.pathId).subscribe({
+      next: (res) => {
+        this.learningPath = res;
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error(err);
+        this.isLoading = false;
+      }
+    });
+  }
+
+  openItem(item: LearningPathItem) {
+    if (!item.is_unlocked && item.status !== 'COMPLETED') {
+      // Báo là phải hoàn thành bài trước
+      alert('Vui lòng hoàn thành bài học trước đó để mở khóa!');
+      return;
+    }
+    
+    if (item.item_type === 'LESSON') {
+      this.router.navigate(['/learning-path', this.pathId, 'lesson', item.id]);
+    } else {
+      this.router.navigate(['/learning-path', this.pathId, 'quiz', item.id]);
+    }
+  }
+
+  getStrategyLabel(s: string) {
+    switch (s) {
+      case 'foundation': return 'Nền tảng (Ôn tập toàn diện)';
+      case 'standard': return 'Tiêu chuẩn (Khắc phục điểm yếu)';
+      case 'advanced': return 'Nâng cao (Phát triển kỹ năng)';
+      default: return 'Khác';
+    }
+  }
+}

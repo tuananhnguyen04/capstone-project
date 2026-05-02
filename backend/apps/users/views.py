@@ -1,10 +1,14 @@
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.views import APIView
 from django.db.models import Avg, Count
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from apps.quiz.models import QuizSubmission
 from apps.subjects.models import Subject
-from .serializers import RegisterSerializer, LoginSerializer, CustomUserSerializer
+from .models import LearningPath, LearningPathItem, LearningProgress
+from .serializers import RegisterSerializer, LoginSerializer, CustomUserSerializer, LearningPathSerializer
 from django.contrib.auth import authenticate, get_user_model
 from rest_framework_simplejwt.tokens import RefreshToken
 import os
@@ -21,10 +25,7 @@ class RegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        
-        # Tạo token tự động khi đăng ký
         refresh = RefreshToken.for_user(user)
-        
         return Response({
             "message": "Tạo tài khoản thành công!",
             "user": CustomUserSerializer(user).data,
@@ -40,15 +41,11 @@ class LoginView(generics.GenericAPIView):
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
         email = serializer.validated_data['email']
         password = serializer.validated_data['password']
         
-        # Custom_User sử dụng email làm định danh đăng nhập nên cần query username
-        from django.contrib.auth import get_user_model
         User = get_user_model()
         user_obj = User.objects.filter(email=email).first()
-        
         if user_obj:
             user = authenticate(username=user_obj.username, password=password)
         else:
@@ -73,23 +70,14 @@ class GoogleLoginView(generics.GenericAPIView):
         token = request.data.get('idToken')
         if not token:
             return Response({"error": "Không tìm thấy token của Google"}, status=status.HTTP_400_BAD_REQUEST)
-
         try:
             client_id = settings.GOOGLE_CLIENT_ID
-            print(f"DEBUG: Verifying token with client_id: {client_id}", flush=True)
             idinfo = id_token.verify_oauth2_token(token, requests.Request(), client_id)
-
             email = idinfo.get('email')
             if not email:
                 return Response({"error": "Google không cung cấp email"}, status=status.HTTP_400_BAD_REQUEST)
 
-            first_name = idinfo.get('given_name', '')
-            last_name = idinfo.get('family_name', '')
-            full_name = idinfo.get('name', f"{first_name} {last_name}".strip())
-            avatar_url = idinfo.get('picture', '')
-
             User = get_user_model()
-            # Tạo username unique: nếu 'nguyenvana' đã tồn tại thì thử 'nguyenvana1', 'nguyenvana2', ...
             base_username = email.split('@')[0]
             username = base_username
             counter = 1
@@ -99,24 +87,10 @@ class GoogleLoginView(generics.GenericAPIView):
 
             user, created = User.objects.get_or_create(email=email, defaults={
                 'username': username,
-                'first_name': first_name,
-                'last_name': last_name,
-                'full_name': full_name,
-                'avatar_url': avatar_url,
-                'role': 'USER', # Cố định USER cho đăng nhập Google
+                'role': 'USER',
+                'full_name': idinfo.get('name', ''),
+                'avatar_url': idinfo.get('picture', ''),
             })
-
-            # Cập nhật ảnh đại diện và tên nếu user đã tồn tại nhưng đổi thông tin trên Google
-            if not created:
-                update_fields = []
-                if avatar_url and user.avatar_url != avatar_url:
-                    user.avatar_url = avatar_url
-                    update_fields.append('avatar_url')
-                if full_name and not user.full_name:
-                    user.full_name = full_name
-                    update_fields.append('full_name')
-                if update_fields:
-                    user.save(update_fields=update_fields)
 
             refresh = RefreshToken.for_user(user)
             return Response({
@@ -125,56 +99,83 @@ class GoogleLoginView(generics.GenericAPIView):
                 "refresh_token": str(refresh),
                 "user": CustomUserSerializer(user).data
             }, status=status.HTTP_200_OK)
-
-        except ValueError as e:
-            print(f"DEBUG: Google Token Verification Failed: {str(e)}", flush=True)
-            return Response({"error": "Token Google không hợp lệ", "detail": str(e)}, status=status.HTTP_401_UNAUTHORIZED)
+        except ValueError:
+            return Response({"error": "Token Google không hợp lệ"}, status=status.HTTP_401_UNAUTHORIZED)
 
 class UserRoleView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = CustomUserSerializer
-    
     def get_object(self):
         return self.request.user
 
 class UserProgressView(generics.GenericAPIView):
-    permission_classes = [AllowAny] # Để AI Service có thể gọi mà không cần token phức tạp trong giai đoạn dev (hoặc dùng token internal)
-    
+    permission_classes = [AllowAny]
     def get(self, request):
         student_id = request.query_params.get('student_id')
         subject_name = request.query_params.get('subject')
-        
         if not student_id:
             return Response({"error": "Vui lòng cung cấp mã học sinh (student_id)"}, status=status.HTTP_400_BAD_REQUEST)
-            
-        # Lấy tất cả submissions của học sinh
         submissions = QuizSubmission.objects.filter(user_id=student_id)
-        
         if subject_name:
             submissions = submissions.filter(quiz__subject__name__icontains=subject_name)
-            
-        stats = submissions.aggregate(
-            avg_score=Avg('score'),
-            total_quizzes=Count('id')
-        )
-        
-        avg_score = stats.get('avg_score') or 0
-        total_quizzes = stats.get('total_quizzes') or 0
-        
-        # Tìm các chủ đề yếu (Môn học có điểm trung bình < 5.0)
-        # Ở đây ta group theo Subject
-        weak_topics = []
-        if total_quizzes > 0:
-            subject_stats = submissions.values('quiz__subject__name').annotate(
-                subj_avg=Avg('score')
-            ).filter(subj_avg__lt=5.0)
-            
-            weak_topics = [item['quiz__subject__name'] for item in subject_stats]
-            
+        stats = submissions.aggregate(avg_score=Avg('score'), total_quizzes=Count('id'))
         return Response({
             "progress": {
-                "average_score": float(avg_score),
-                "total_quizzes": total_quizzes,
-                "weak_topics": weak_topics
+                "average_score": float(stats.get('avg_score') or 0),
+                "total_quizzes": stats.get('total_quizzes') or 0,
+                "weak_topics": [] 
             }
         }, status=status.HTTP_200_OK)
+
+# ─── Learning Path APIs ───────────────────────────────────────────────────────
+
+class LearningPathListView(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        subject_id = request.query_params.get('subject_id')
+        qs = LearningPath.objects.filter(user=request.user).prefetch_related('items__lesson', 'items__quiz')
+        if subject_id:
+            qs = qs.filter(subject_id=subject_id)
+        serializer = LearningPathSerializer(qs, many=True, context={'request': request})
+        return Response(serializer.data)
+
+class LearningPathDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request, pk):
+        path = get_object_or_404(LearningPath.objects.filter(user=request.user), id=pk)
+        serializer = LearningPathSerializer(path, context={'request': request})
+        return Response(serializer.data)
+
+class LearningPathItemCompleteView(APIView):
+    permission_classes = [IsAuthenticated]
+    def post(self, request, pk):
+        item = get_object_or_404(LearningPathItem, pk=pk)
+        if item.learning_path.user != request.user:
+            return Response({"error": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+        
+        progress, _ = LearningProgress.objects.get_or_create(user=request.user, learning_path_item=item)
+        progress.status = 'COMPLETED'
+        progress.completed_at = timezone.now()
+        progress.save()
+
+        next_item = LearningPathItem.objects.filter(learning_path=item.learning_path, order_num=item.order_num + 1).first()
+        if next_item:
+            next_item.is_unlocked = True
+            next_item.save()
+
+        return Response({"status": "ok", "next_item_id": next_item.id if next_item else None})
+
+class LearningProgressStartView(APIView):
+    permission_classes = [IsAuthenticated]
+    def post(self, request, pk):
+        item = get_object_or_404(LearningPathItem, pk=pk)
+        if item.learning_path.user != request.user:
+            return Response({"error": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+        if not item.is_unlocked:
+            return Response({"error": "Locked"}, status=status.HTTP_400_BAD_REQUEST)
+
+        progress, _ = LearningProgress.objects.get_or_create(user=request.user, learning_path_item=item)
+        if progress.status == 'NOT_STARTED':
+            progress.status = 'IN_PROGRESS'
+            progress.save()
+        return Response({"status": "ok", "progress": progress.status})

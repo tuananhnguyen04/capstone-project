@@ -1,0 +1,97 @@
+import { Injectable, inject, PLATFORM_ID } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { getBackendUrl } from '../utils/api-base.util';
+
+export interface PreTestAnswer {
+  id: number;
+  answer_text: string;
+  order_num: number;
+}
+
+export interface PreTestQuestion {
+  id: number;
+  question_text: string;
+  explanation: string;
+  chapter_title: string;
+  answers: PreTestAnswer[];
+}
+
+export interface LearningPathItem {
+  id: number;
+  item_type: 'LESSON' | 'QUIZ';
+  lesson: any; // Ideally Lesson type
+  lesson_title?: string;
+  quiz: any;   // Ideally Quiz type
+  quiz_title?: string;
+  order_num: number;
+  is_unlocked: boolean;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+}
+
+export interface LearningPath {
+  id: number;
+  subject: any;
+  subject_name: string;
+  pre_test_score: number;
+  strategy: 'foundation' | 'standard' | 'advanced';
+  ai_feedback: string;
+  status: 'ACTIVE' | 'COMPLETED' | 'PENDING';
+  items: LearningPathItem[];
+  progress_percentage: number;
+  completed_items: number;
+  total_items: number;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class LearningPathService {
+  private platformId = inject(PLATFORM_ID);
+  
+  constructor(private http: HttpClient) {}
+
+  private get quizApiUrl(): string {
+    return `${getBackendUrl(this.platformId)}/api/quiz`;
+  }
+  
+  private get usersApiUrl(): string {
+    return `${getBackendUrl(this.platformId)}/api/users`;
+  }
+
+  // Lấy Pre-Test cho 1 môn học — backend trả về QuizSerializer (id + questions[])
+  getPreTest(subjectId: number): Observable<{id: number, questions: PreTestQuestion[]}> {
+    return this.http.get<{id: number, questions: PreTestQuestion[]}>(`${this.quizApiUrl}/pre-test/?subject_id=${subjectId}`);
+  }
+
+  // Gửi bài Pre-Test — backend expect { quiz_id, answers: {"question_id": answer_id, ...} }
+  submitPreTest(submission: { quiz_id: number; answers: { [questionId: string]: number } }): Observable<{submission_id: number, score: number, message: string}> {
+    return this.http.post<{submission_id: number, score: number, message: string}>(`${this.quizApiUrl}/pre-test/submit/`, submission);
+  }
+
+  // Poll kết quả Pre-Test
+  getPreTestResult(submissionId: number): Observable<any> {
+    return this.http.get<any>(`${this.quizApiUrl}/pre-test/result/${submissionId}/`);
+  }
+
+  // Lấy các Learning Paths của user
+  getLearningPaths(subjectId?: number): Observable<LearningPath[]> {
+    const url = subjectId ? `${this.usersApiUrl}/learning-path/?subject_id=${subjectId}` : `${this.usersApiUrl}/learning-path/`;
+    return this.http.get<LearningPath[]>(url);
+  }
+
+  // Lấy 1 Learning Path chi tiết
+  getLearningPathDetail(pathId: number): Observable<LearningPath> {
+    return this.http.get<LearningPath>(`${this.usersApiUrl}/learning-path/${pathId}/`);
+  }
+
+  // Đánh dấu bắt đầu item (IN_PROGRESS)
+  startItem(itemId: number): Observable<any> {
+    return this.http.post<any>(`${this.usersApiUrl}/learning-path/items/${itemId}/start/`, {});
+  }
+
+  // Đánh dấu hoàn thành item (mở khóa item tiếp theo)
+  completeItem(itemId: number, options?: any): Observable<any> {
+    return this.http.post<any>(`${this.usersApiUrl}/learning-path/items/${itemId}/complete/`, options || {});
+  }
+}

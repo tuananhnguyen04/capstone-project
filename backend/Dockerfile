@@ -11,7 +11,7 @@ RUN apt-get update \
 
 # Copy và cài đặt thư viện Python
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --default-timeout=1000 --no-cache-dir -r requirements.txt
 
 # Copy toàn bộ code Django
 COPY . .

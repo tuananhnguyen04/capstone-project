@@ -1,7 +1,7 @@
 <!-- ===== ANNOUNCEMENT BAR ===== -->
 <div class="announcement-bar animate-in">
   <span>🎓 AI Tutor — Nền tảng học tập thông minh dành cho học sinh THPT.
-    <a href="#">Bắt đầu lộ trình ngay hôm nay!</a>
+    <a routerLink="/select-subject">Bắt đầu lộ trình ngay hôm nay!</a>
   </span>
 </div>
 
@@ -45,9 +45,9 @@
   <section class="quick-start-section animate-in" style="animation-delay: 0.4s">
     <h2>Bắt đầu từ đâu đây...</h2>
     <div class="quick-start-grid">
-      <div class="quick-card" (click)="selectGrade(10)">
-        <div class="card-icon"><span class="qi blue"><i class="fas fa-book-open"></i></span></div>
-        <h3>Tiếp tục học tập theo lộ trình của bạn</h3>
+      <div class="quick-card" routerLink="/select-subject">
+        <div class="card-icon"><span class="qi blue"><i class="fas fa-magic"></i></span></div>
+        <h3>Xây dựng lộ trình học cùng AI</h3>
       </div>
 
       <div class="quick-card" (click)="onQuizSelect()">

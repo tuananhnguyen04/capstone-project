@@ -1,0 +1,118 @@
+<div class="lesson-page" *ngIf="!isLoading && learningPath && currentItem">
+  
+  <!-- LEFT PANEL: CONTENT & PROGRESS -->
+  <div class="lesson-content-panel">
+    
+    <!-- Header with breadcrumb and back button -->
+    <header class="lesson-header">
+      <button class="btn-back" [routerLink]="['/learning-path', pathId]">
+        <i class="fas fa-arrow-left"></i>
+      </button>
+      <div class="lesson-info-top">
+        <span class="subject-tag">{{ learningPath.subject_name }}</span>
+        <h1 class="lesson-title">{{ currentItem.lesson_title || currentItem.quiz_title }}</h1>
+      </div>
+    </header>
+
+    <!-- Main Content Area (Scrollable) -->
+    <main class="lesson-main">
+      <div class="content-card animate-fade-in">
+        <div class="card-badges">
+          <span class="badge type-badge">{{ currentItem.item_type === 'LESSON' ? 'Lý thuyết' : 'Bài tập' }}</span>
+          <span class="badge time-badge"><i class="far fa-clock"></i> 15-20 phút</span>
+        </div>
+
+        <section class="lesson-description">
+          <h2 class="section-title">Mục tiêu bài học</h2>
+          <div class="objectives-grid">
+            <div class="objective-item">
+              <i class="fas fa-check-circle"></i>
+              <span>{{ currentItem.lesson?.description || currentItem.quiz?.description || 'Nắm vững kiến thức trọng tâm của bài học.' }}</span>
+            </div>
+            <div class="objective-item">
+              <i class="fas fa-check-circle"></i>
+              <span>Áp dụng kiến thức để giải quyết các tình huống thực tế.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- [NEW] Key Concepts Section -->
+        <section class="key-concepts">
+          <h3 class="subsection-title">Từ khóa cốt lõi</h3>
+          <div class="concept-chips">
+            <span class="concept-chip"># {{ learningPath.subject_name }}</span>
+            <span class="concept-chip"># Kiến thức nền tảng</span>
+            <span class="concept-chip"># Tư duy hệ thống</span>
+          </div>
+        </section>
+
+        <!-- [NEW] View Mode Toggles -->
+        <div class="material-tabs">
+          <button class="tab-btn" [class.active]="viewMode === 'mindmap'" (click)="setViewMode('mindmap')">
+            <i class="fas fa-project-diagram"></i> Sơ đồ tư duy
+          </button>
+          <button class="tab-btn" [class.active]="viewMode === 'pdf'" (click)="setViewMode('pdf')" [disabled]="!safePdfUrl">
+            <i class="fas fa-book"></i> Sách giáo khoa
+          </button>
+        </div>
+
+        <!-- [NEW] Interactive Display Area -->
+        <div class="material-container">
+          <div class="material-visual mindmap-view" [class.hidden]="viewMode !== 'mindmap'">
+            <div class="mermaid-wrapper">
+              <div class="mermaid">
+                {{ mindmapCode }}
+              </div>
+            </div>
+            <div class="mindmap-hint">
+              <i class="fas fa-lightbulb"></i>
+              <span>Mẹo: Nhìn sơ đồ để đặt câu hỏi trọng tâm cho AI.</span>
+            </div>
+          </div>
+
+          <div class="material-visual pdf-view" [class.hidden]="viewMode !== 'pdf'">
+            <div class="pdf-viewer-container" *ngIf="safePdfUrl">
+              <iframe [src]="safePdfUrl" width="100%" height="500px" frameborder="0"></iframe>
+            </div>
+            <div class="visual-placeholder" *ngIf="!safePdfUrl">
+              <p>Môn học này chưa có tài liệu PDF đi kèm.</p>
+            </div>
+          </div>
+        </div>
+
+        <footer class="lesson-footer">
+          <div class="footer-info">
+            <i class="fas fa-info-circle"></i>
+            <span>Bạn đã sẵn sàng để ghi nhận tiến độ chưa?</span>
+          </div>
+          <button (click)="completeLesson()" [disabled]="isCompleting" class="btn-complete-lesson">
+            <span *ngIf="!isCompleting">
+              <i class="fas fa-check-circle"></i> Hoàn thành Bài Học
+            </span>
+            <span *ngIf="isCompleting" class="spinner-small"></span>
+          </button>
+        </footer>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- RIGHT PANEL: AI TUTOR (EMBEDDED CHAT) -->
+  <div class="lesson-chat-panel">
+    <app-chat 
+        [isEmbedded]="true" 
+        [subjectId]="learningPath.subject" 
+        [lessonContext]="lessonContext">
+    </app-chat>
+  </div>
+
+</div>
+
+<!-- LOADING STATE -->
+<div class="lesson-loading" *ngIf="isLoading">
+  <div class="loader-orbit">
+    <div class="orbit"></div>
+    <div class="center-dot"></div>
+  </div>
+  <p>Đang chuẩn bị không gian học tập...</p>
+</div>
