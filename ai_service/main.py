@@ -218,12 +218,44 @@ async def generate_quiz(request: QuizGenerateRequest):
         except Exception as e:
             print(f"⚠️ RAG failed: {e}")
 
-            # 2. Sử dụng Structured Output thay vì Regex
+    # 2. Xây dựng Prompt Dynamic dựa trên môn học
+    custom_context = getattr(request, 'context', '')
+    
+    # Định nghĩa phong cách riêng cho từng nhóm môn
+    subject_instructions = ""
+    sub_name = request.subject_name.lower()
+    
+    if any(m in sub_name for m in ["toán", "vật lý", "hóa học"]):
+        subject_instructions = (
+            "PHONG CÁCH TỰ NHIÊN: Tập trung vào tính toán, công thức và suy luận logic.\n"
+            "- Công thức BẮT BUỘC dùng LaTeX ($...$).\n"
+            "- Giải thích phải có các bước biến đổi toán học/vật lý/hóa học rõ ràng.\n"
+            "- Tránh các câu hỏi lý thuyết suông hoặc hỏi về lệnh phần mềm."
+        )
+    elif any(m in sub_name for m in ["lịch sử", "địa lý"]):
+        subject_instructions = (
+            "PHONG CÁCH XÃ HỘI: Tập trung vào sự kiện, mốc thời gian, nguyên nhân và bản chất vấn đề.\n"
+            "- Câu hỏi phải yêu cầu học sinh phân tích thay vì chỉ nhớ máy móc.\n"
+            "- Giải thích phải liên kết các sự kiện/hiện tượng theo logic thực tế."
+        )
+    elif "giáo dục công dân" in sub_name or "gdcd" in sub_name:
+        subject_instructions = (
+            "PHONG CÁCH TÌNH HUỐNG: Tập trung vào các câu chuyện thực tế (Case study).\n"
+            "- Ưu tiên các câu hỏi về hành vi, đạo đức và áp dụng quy định pháp luật.\n"
+            "- Giải thích phải nêu rõ hành vi đó đúng hay sai theo quy định nào."
+        )
+    else:
+        subject_instructions = "Hãy soạn câu hỏi chuẩn sư phạm, bám sát nội dung cung cấp."
+
     prompt_text = (
-        f"Bạn là giáo viên giỏi {request.subject_name} lớp {request.grade_level} tại Việt Nam.\n"
-        f"Hãy soạn chính xác {request.num_questions} câu hỏi trắc nghiệm về kiến thức: \"{target_topic}\".\n"
-        "Mọi công thức toán học BẮT BUỘC phải bọc trong cặp dấu $...$.\n"
-        f"{'DỮ LIỆU THAM KHẢO TỪ SÁCH:\n' + lesson_content if lesson_content else ''}"
+        f"BẠN LÀ CHUYÊN GIA BIÊN SOẠN ĐỀ THI CỦA BỘ GIÁO DỤC VIỆT NAM.\n"
+        f"DỰA VÀO NỘI DUNG SÁCH GIÁO KHOA SAU ĐÂY:\n"
+        f"--- NỘI DUNG SÁCH ---\n"
+        f"{custom_context if custom_context else lesson_content}\n"
+        f"--- KẾT THÚC ---\n\n"
+        f"YÊU CẦU: Soạn {request.num_questions} câu hỏi cho bài: \"{target_topic}\" (Lớp {request.grade_level}).\n"
+        f"{subject_instructions}\n"
+        "ĐẢM BẢO: Câu hỏi sâu sắc, ngôn ngữ chuyên nghiệp, giải thích chi tiết và có tâm."
     )
 
     try:

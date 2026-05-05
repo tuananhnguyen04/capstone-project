@@ -17,8 +17,9 @@ export interface DailyQuest {
 export interface LeaderboardEntry {
   id: number;
   username: string;
-  points: number;
-  streak: number;
+  total_xp: number;
+  current_streak: number;
+  gems: number;
   rank: string;
 }
 
@@ -53,5 +54,13 @@ export class GamificationService {
 
   getBadges(): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/badges/`);
+  }
+
+  getAllBadges(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/all-badges/`);
+  }
+
+  getRecentBadges(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/recent-badges/`);
   }
 }

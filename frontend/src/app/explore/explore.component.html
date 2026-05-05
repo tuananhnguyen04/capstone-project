@@ -13,153 +13,89 @@
     </div>
     <div class="nav-controls">
       <button class="nav-btn" routerLink="/dashboard">Quay về Học tập</button>
-      <button class="nav-btn accent" (click)="loadData()">Làm mới Bản đồ</button>
     </div>
   </nav>
 
   <div class="main-stage">
-    <!-- THE MAP CANVAS -->
-    <div class="map-canvas">
-      <div class="sea-texture"></div>
+    <!-- MAIN GALLERY (FULL WIDTH) -->
+    <div class="map-canvas gallery-mode">
       
-      <!-- Paths / Routes -->
-      <svg class="routes-svg">
-        <path d="M 150 150 Q 350 200 500 400" class="route-line" />
-        <path d="M 500 400 Q 650 300 800 150" class="route-line" />
-      </svg>
-
-      <!-- Floating Ship -->
-      <div class="floating-ship">
-        <i class="fas fa-ship"></i>
-      </div>
-
-      <!-- Islands (Subject Nodes) -->
-      <div class="land-node toan" title="Toán học" 
-           [class.has-quest]="getQuest('Toán học') && !getQuest('Toán học')?.completed"
-           [class.is-completed]="getQuest('Toán học')?.completed"
-           (click)="openQuest('Toán học')">
-        <div class="island-base"></div>
-        <div class="island-content">
-          <i class="fas fa-square-root-variable"></i>
-          <span>Đảo Logic</span>
-          <div class="quest-indicator" *ngIf="getQuest('Toán học') && !getQuest('Toán học')?.completed">!</div>
-          <div class="done-indicator" *ngIf="getQuest('Toán học')?.completed"><i class="fas fa-star"></i></div>
+      <!-- Monument Title -->
+      <div class="monument-wrapper">
+        <div class="monument-statue">
+          <i class="fas fa-university"></i>
         </div>
+        <div class="monument-title">BẢO TÀNG HUY HIỆU</div>
+        <div class="monument-subtitle">Vinh danh những bước chân học tập</div>
       </div>
 
-      <div class="land-node ly" title="Vật lý" 
-           [class.has-quest]="getQuest('Vật lý') && !getQuest('Vật lý')?.completed"
-           [class.is-completed]="getQuest('Vật lý')?.completed"
-           (click)="openQuest('Vật lý')">
-        <div class="island-base secondary"></div>
-        <div class="island-content">
-          <i class="fas fa-bolt"></i>
-          <span>Vịnh Năng lượng</span>
-          <div class="quest-indicator" *ngIf="getQuest('Vật lý') && !getQuest('Vật lý')?.completed">!</div>
-          <div class="done-indicator" *ngIf="getQuest('Vật lý')?.completed"><i class="fas fa-star"></i></div>
-        </div>
-      </div>
-
-      <div class="land-node hoa" title="Hóa học" 
-           [class.has-quest]="getQuest('Hóa học') && !getQuest('Hóa học')?.completed"
-           [class.is-completed]="getQuest('Hóa học')?.completed"
-           (click)="openQuest('Hóa học')">
-        <div class="island-base tertiary"></div>
-        <div class="island-content">
-          <i class="fas fa-microscope"></i>
-          <span>Đầm Phản ứng</span>
-          <div class="quest-indicator" *ngIf="getQuest('Hóa học') && !getQuest('Hóa học')?.completed">!</div>
-          <div class="done-indicator" *ngIf="getQuest('Hóa học')?.completed"><i class="fas fa-star"></i></div>
-        </div>
-      </div>
-
-      <!-- THE TREASURE CHEST (Now acts as a generic entry or summary) -->
-      <div class="mythic-chest-wrapper" (click)="openQuest()">
-        <div class="chest-pillar"></div>
-        <div class="chest-item" [class.opened]="quests[0]?.completed">
-          <div class="magic-glow"></div>
-          <div class="particles">
-            <div class="p p1"></div><div class="p p2"></div><div class="p p3"></div>
+      <!-- Badge Display Nodes -->
+      <div class="badge-node" *ngFor="let badge of badges; let i = index" 
+           [class.locked]="!badge.earned"
+           [style.left.%]="10 + (i % 4) * 20"
+           [style.top.px]="250 + floor(i / 4) * 220"
+           (click)="openBadgeDetails(badge)">
+        <div class="badge-item animate-float" [style.animation-delay.s]="i * 0.2">
+          <div class="badge-icon">
+            <img *ngIf="badge.icon_url?.startsWith('http')" [src]="badge.icon_url" [alt]="badge.name">
+            <i *ngIf="!badge.icon_url?.startsWith('http')" [class]="badge.icon_url || 'fas fa-award'"></i>
           </div>
-          <div class="chest-body">
-            <i class="fas fa-gem" *ngIf="!quests[0]?.completed"></i>
-            <i class="fas fa-box-open" *ngIf="quests[0]?.completed"></i>
-          </div>
-          <span class="chest-label">Rương báu Tri thức</span>
+          <div class="badge-sparkles" *ngIf="badge.earned"></div>
+          <span class="badge-label">{{badge.name}}</span>
         </div>
       </div>
     </div>
 
-    <!-- SIDEBARS -->
-    <aside class="quest-sidebar">
-      <!-- LEADERBOARD SCROLL -->
-      <div class="ancient-scroll">
-        <div class="scroll-top"></div>
-        <div class="scroll-body">
-          <h2 class="mystic-title">Bảng Vàng</h2>
-          <div class="scroll-content">
-            <div class="rank-row" *ngFor="let user of leaderboard; let i = index">
-              <span class="rank-num">{{i+1}}</span>
-              <span class="rank-name">{{user.username}}</span>
-              <span class="rank-pts">{{user.points}} LP</span>
-            </div>
+    <!-- MINI STATS SIDEBAR -->
+    <aside class="quest-sidebar mini">
+      <div class="mystic-shelf stats-shelf">
+        <h3 class="shelf-title">Thành tựu</h3>
+        <div class="stats-container">
+          <div class="stat-box">
+            <div class="stat-num highlight">{{earnedBadgesCount}}</div>
+            <div class="stat-text">Đã đạt</div>
           </div>
-        </div>
-        <div class="scroll-bottom"></div>
-      </div>
-
-      <!-- BADGE SHELF -->
-      <div class="mystic-shelf">
-        <h3 class="shelf-title">Huy hiệu đạt được</h3>
-        <div class="shelf-grid">
-          <div class="shelf-slot" *ngFor="let badge of badges" [title]="badge.description">
-            <i class="fas fa-shield-halved"></i>
+          <div class="stat-divider"></div>
+          <div class="stat-box">
+            <div class="stat-num">{{badges.length}}</div>
+            <div class="stat-text">Tổng số</div>
           </div>
-          <div class="shelf-empty" *ngIf="badges.length === 0">Khám phá để nhận huy hiệu...</div>
         </div>
       </div>
     </aside>
   </div>
 
-  <!-- MODAL CHALLENGE -->
-  <div class="mythic-modal" *ngIf="showQuestModal">
-    <div class="quest-parchment animate-parchment">
+  <!-- MODAL BADGE DETAILS -->
+  <div class="mythic-modal" *ngIf="showBadgeModal">
+    <div class="quest-parchment animate-parchment badge-detail">
       <button class="close-parchment" (click)="closeModal()">×</button>
       
       <div class="parchment-header">
-        <i class="fas fa-feather-pointed"></i>
-        <h1>Thử thách: {{selectedQuest?.subject_name}}</h1>
+        <i class="fas fa-crown"></i>
+        <h1>{{selectedBadge?.name}}</h1>
       </div>
 
-      <div class="parchment-body" *ngIf="!questResult">
-        <p class="quest-text">{{selectedQuest?.question_text}}</p>
+      <div class="parchment-body">
+        <div class="badge-large-preview" [class.locked]="!selectedBadge?.earned">
+          <img *ngIf="selectedBadge?.icon_url?.startsWith('http')" [src]="selectedBadge?.icon_url" [alt]="selectedBadge?.name">
+          <i *ngIf="!selectedBadge?.icon_url?.startsWith('http')" [class]="selectedBadge?.icon_url || 'fas fa-award'"></i>
+        </div>
         
-        <div class="mystic-options">
-          <button class="opt-btn" *ngFor="let opt of selectedQuest?.options | keyvalue" 
-                  [class.selected]="selectedAnswer === opt.key"
-                  (click)="selectedAnswer = opt.key">
-            <span class="opt-id">{{opt.key}}</span>
-            <span class="opt-text">{{opt.value}}</span>
-          </button>
+        <div class="badge-info">
+          <p class="badge-desc">{{selectedBadge?.description}}</p>
+          
+          <div class="requirement-box" *ngIf="!selectedBadge?.earned">
+            <h3><i class="fas fa-lock"></i> Cách để đạt được:</h3>
+            <p>{{selectedBadge?.requirement_text || 'Hoàn thành các bài học và thử thách để mở khóa huy hiệu này!'}}</p>
+          </div>
+
+          <div class="earned-box" *ngIf="selectedBadge?.earned">
+            <p class="earned-date"><i class="fas fa-calendar-check"></i> Đã đạt được vào: {{selectedBadge?.earned_date | date:'dd/MM/yyyy'}}</p>
+            <p class="congrats-text">Chúc mừng! Bạn đã khẳng định được tài năng của mình.</p>
+          </div>
         </div>
 
-        <button class="btn-seal" [disabled]="!selectedAnswer || loading" (click)="submitQuest()">
-          <span *ngIf="!loading">Đóng dấu câu trả lời</span>
-          <span *ngIf="loading">Đang thẩm định...</span>
-        </button>
-      </div>
-
-      <!-- Result View -->
-      <div class="parchment-result" *ngIf="questResult">
-        <div class="seal-icon" [class.valid]="questResult.status === 'correct'">
-          <i class="fas" [class.fa-check]="questResult.status === 'correct'" [class.fa-times]="questResult.status !== 'correct'"></i>
-        </div>
-        <h2 class="result-msg">{{questResult.status === 'correct' ? 'Tuyệt vời! +10 LP' : 'Cần cố gắng thêm!'}}</h2>
-        <div class="ai-explanation">
-          <p><strong>Lời giải từ AI Tutor:</strong></p>
-          <p>{{questResult.explanation}}</p>
-        </div>
-        <button class="btn-seal close" (click)="closeModal()">Hoàn tất</button>
+        <button class="btn-seal" (click)="closeModal()">Đóng</button>
       </div>
     </div>
   </div>

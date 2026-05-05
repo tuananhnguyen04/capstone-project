@@ -36,17 +36,43 @@ class Question(models.Model):
         ('MCQ', 'Trắc nghiệm 1 đáp án'),
         ('TRUE_FALSE', 'Đúng/Sai'),
     ]
+    LEVEL_CHOICES = [
+        (1, 'Nhận biết (Dễ)'),
+        (2, 'Thông hiểu (Trung bình)'),
+        (3, 'Vận dụng (Khá)'),
+        (4, 'Vận dụng cao (Khó)'),
+        (5, 'Cực khó (Nâng cao)'),
+    ]
     quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name='questions')
+    
+    # Liên kết phân cấp: trỏ trực tiếp đến Topic (Phần nhỏ của bài học)
+    topic = models.ForeignKey(
+        'curriculum.Topic', 
+        on_delete=models.SET_NULL, 
+        null=True, blank=True,
+        related_name='questions',
+        help_text="Liên kết câu hỏi với mục kiến thức cụ thể"
+    )
+    
+    difficulty_level = models.IntegerField(
+        choices=LEVEL_CHOICES, 
+        default=1,
+        help_text="Mức độ từ 1 (Dễ) đến 5 (Khó)"
+    )
+
     question_text = models.TextField()
     question_type = models.CharField(max_length=50, default='MCQ', choices=QUESTION_TYPES)
-    # Lưu chapter_title để evaluator biết câu này kiểm tra chương nào
+    
+    # Giữ lại chapter_title làm dự phòng cho dữ liệu cũ (optional)
     chapter_title = models.CharField(max_length=255, blank=True, null=True)
+    
     explanation = models.TextField(blank=True, null=True, help_text="Giải thích đáp án đúng")
     order_num = models.IntegerField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.quiz.title} - Q{self.order_num}: {self.question_text[:60]}"
+        prefix = f"[{self.get_difficulty_level_display()}]"
+        return f"{prefix} Q{self.order_num}: {self.question_text[:60]}"
 
 
 class Answer(models.Model):

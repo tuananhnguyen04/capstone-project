@@ -1,7 +1,9 @@
 import os
+import sys
 import django
 
 # Setup Django environment
+sys.path.append('/app')
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 

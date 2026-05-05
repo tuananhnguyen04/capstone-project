@@ -1,0 +1,125 @@
+<div class="chapter-page">
+
+  <!-- Ambient blobs -->
+  <div class="blob blob-tl"></div>
+  <div class="blob blob-br"></div>
+
+  <!-- ══════ HEADER ══════ -->
+  <header class="page-header">
+    <button class="back-btn" (click)="goBack()">
+      <i class="fas fa-arrow-left"></i>
+      <span>Đổi môn</span>
+    </button>
+
+    <div class="header-center" *ngIf="subject">
+      <div class="subject-badge">
+        <span class="badge-icon">📚</span>
+        <span class="badge-text">{{ subject.name }}</span>
+        <span class="badge-dot">·</span>
+        <span class="badge-grade">Lớp {{ subject.grade_level }}</span>
+      </div>
+      <h1 class="page-title">
+        Chọn <span class="highlight">Chương</span> để kiểm tra
+      </h1>
+      <p class="page-subtitle">
+        Hệ thống sẽ ra đề từ <strong>dễ → khó</strong>, bao phủ toàn bộ kiến thức của chương bạn chọn
+      </p>
+    </div>
+
+    <!-- Progress info -->
+    <div class="header-stats">
+      <div class="stat-pill">
+        <i class="fas fa-list-ol"></i>
+        <span>{{ chapters.length }} chương</span>
+      </div>
+      <div class="stat-pill">
+        <i class="fas fa-clock"></i>
+        <span>~15 phút/bài</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══════ LOADING ══════ -->
+  <div *ngIf="isLoading" class="loading-area">
+    <div class="loading-spinner">
+      <div class="spinner-ring"></div>
+    </div>
+    <p class="loading-text">Đang tải danh sách chương...</p>
+  </div>
+
+  <!-- ══════ CHAPTERS GRID ══════ -->
+  <main *ngIf="!isLoading" class="chapters-container">
+
+    <!-- Section label -->
+    <div class="section-label">
+      <span class="label-line"></span>
+      <span class="label-text">
+        <i class="fas fa-layer-group"></i>
+        Chọn chương muốn kiểm tra
+      </span>
+      <span class="label-line"></span>
+    </div>
+
+    <div class="chapters-grid">
+      <div *ngFor="let chapter of chapters; let i = index"
+           class="chapter-card"
+           [class.is-selected]="selectedChapterId === chapter.id"
+           [style.--delay]="(i * 60) + 'ms'"
+           (click)="onSelectChapter(chapter.id)">
+
+        <!-- Card glow effect -->
+        <div class="card-glow"></div>
+
+        <!-- Chapter number badge -->
+        <div class="chapter-num-badge">{{ i + 1 }}</div>
+
+        <!-- Card content -->
+        <div class="chapter-icon-wrap">
+          <span class="chapter-emoji">{{ getChapterIcon(i) }}</span>
+          <div class="icon-pulse"></div>
+        </div>
+
+        <div class="chapter-info">
+          <h2 class="chapter-title">{{ chapter.title }}</h2>
+          <p class="chapter-desc" *ngIf="chapter.description">{{ chapter.description }}</p>
+          <p class="chapter-desc" *ngIf="!chapter.description">
+            Kiểm tra kiến thức toàn diện của chương này
+          </p>
+        </div>
+
+        <div class="chapter-meta">
+          <span class="meta-item">
+            <i class="fas fa-question-circle"></i>
+            36 câu hỏi
+          </span>
+          <span class="meta-item">
+            <i class="fas fa-signal"></i>
+            Đa cấp độ
+          </span>
+        </div>
+
+        <!-- CTA -->
+        <div class="chapter-cta">
+          <span class="cta-text">Bắt đầu kiểm tra</span>
+          <div class="cta-arrow">
+            <i class="fas fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- Accent bar -->
+        <div class="accent-bar"></div>
+
+      </div>
+    </div>
+
+    <!-- Tip box -->
+    <div class="tip-box">
+      <i class="fas fa-lightbulb tip-icon"></i>
+      <div>
+        <strong>Mẹo:</strong> Làm bài test theo thứ tự từ Chương 1 để AI có thể xây dựng lộ trình học tập chính xác nhất cho bạn.
+      </div>
+    </div>
+
+  </main>
+
+</div>

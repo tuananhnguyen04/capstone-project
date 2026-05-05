@@ -1,8 +1,11 @@
 from datetime import date, timedelta
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
-from .models import DailyQuest, Badge, UserBadge
-from .serializers import DailyQuestSerializer, LeaderboardSerializer, UserBadgeSerializer, UserInventorySerializer
+from .models import DailyQuest, Badge, UserBadge, StoreItem, UserInventory
+from .serializers import (
+    DailyQuestSerializer, LeaderboardSerializer, UserBadgeSerializer,
+    UserInventorySerializer, BadgeSerializer, StoreItemSerializer
+)
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
@@ -175,13 +178,34 @@ class UserBadgesView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return UserBadge.objects.filter(user=self.request.user)
+        return UserBadge.objects.filter(user=self.request.user).order_by('-earned_at')
+
+class AllBadgesView(generics.ListAPIView):
+    """
+    Trả về tất cả huy hiệu hiện có trong hệ thống.
+    """
+    queryset = Badge.objects.all().order_by('category', 'requirement_value')
+    serializer_class = BadgeSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+class RecentBadgesView(generics.ListAPIView):
+    """
+    Trả về các huy hiệu mới đạt được trong 1 phút qua.
+    Dùng cho thông báo toast ở frontend.
+    """
+    serializer_class = UserBadgeSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        one_minute_ago = date.today() # Placeholder, we need timezone-aware datetime
+        from django.utils import timezone
+        now = timezone.now()
+        one_minute_ago = now - timedelta(minutes=1)
+        return UserBadge.objects.filter(user=self.request.user, earned_at__gte=one_minute_ago)
 
 # ─────────────────────────────────────────────────
 # STORE & PURCHASE (Gamification 2.0)
 # ─────────────────────────────────────────────────
-from .models import StoreItem, UserInventory
-from .serializers import StoreItemSerializer
 
 class StoreItemListView(generics.ListAPIView):
     queryset = StoreItem.objects.filter(is_active=True)

@@ -7,7 +7,8 @@ from rest_framework.views import APIView
 from .models import Quiz, Question, Answer, QuizSubmission
 from .serializers import (
     QuizSerializer, QuizSubmissionSerializer,
-    PreTestSubmitSerializer, QuestionWithAnswerSerializer
+    PreTestSubmitSerializer, QuestionWithAnswerSerializer,
+    QuestionSerializer
 )
 from .services import AIEvaluatorService
 
@@ -61,47 +62,69 @@ class PreTestView(APIView):
         if not subject_id:
             return Response({"error": "subject_id là bắt buộc."}, status=status.HTTP_400_BAD_REQUEST)
 
+        try:
+            from apps.subjects.models import Subject
+            from apps.curriculum.models import Chapter
+            subject = Subject.objects.get(id=subject_id)
+        except Subject.DoesNotExist:
+            return Response({"error": "Môn học không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
+
         # 1. Tìm pre-test đã tồn tại cho môn này
-        quiz = Quiz.objects.prefetch_related('questions__answers').filter(
-            subject_id=subject_id,
-            quiz_type='PRE_TEST'
-        ).first()
+        quiz = Quiz.objects.filter(subject=subject, quiz_type='PRE_TEST').first()
 
         if not quiz:
-            # 2. Gọi AI Service sinh câu hỏi
-            try:
-                from apps.subjects.models import Subject
-                subject = Subject.objects.get(id=subject_id)
-
-                # Gọi synchronous vì Django view không dùng async
-                response = httpx.post(
-                    f"{AI_SERVICE_URL}/api/v1/generate-pretest",
-                    json={
-                        "subject_name": subject.name,
-                        "grade_level": subject.grade_level,
-                        "num_questions": 10
-                    },
-                    headers=AI_HEADERS,
-                    timeout=60.0
-                )
-                response.raise_for_status()
-                ai_data = response.json()
-
-                # 3. Lưu Quiz vào DB
-                quiz = self._save_ai_quiz(ai_data, subject)
-
-            except httpx.RequestError as e:
-                return Response(
-                    {"error": f"Không thể kết nối AI Service: {str(e)}"},
-                    status=status.HTTP_503_SERVICE_UNAVAILABLE
-                )
-            except Exception as e:
-                return Response(
-                    {"error": f"Lỗi tạo pre-test: {str(e)}"},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
-                )
+            # 2. Kiểm tra xem có đủ câu hỏi trong DB để tự tạo Pre-test không
+            # Lấy tất cả câu hỏi thuộc Môn học này thông qua Topic -> Lesson -> Chapter
+            db_questions = Question.objects.filter(topic__lesson__chapter__subject=subject)
+            
+            if db_questions.count() >= 10:
+                # Tự xây dựng bộ đề từ kho câu hỏi sẵn có
+                quiz = self._build_quiz_from_db(subject, db_questions)
+            else:
+                # Nếu kho câu hỏi quá ít (< 10 câu), gọi AI Service sinh mới (luồng cũ)
+                try:
+                    response = httpx.post(
+                        f"{AI_SERVICE_URL}/api/v1/generate-pretest",
+                        json={
+                            "subject_name": subject.name,
+                            "grade_level": subject.grade_level,
+                            "num_questions": 10
+                        },
+                        headers=AI_HEADERS,
+                        timeout=60.0
+                    )
+                    response.raise_for_status()
+                    ai_data = response.json()
+                    quiz = self._save_ai_quiz(ai_data, subject)
+                except Exception as e:
+                    return Response({"error": f"Lỗi tạo pre-test: {str(e)}"}, status=500)
 
         return Response(QuizSerializer(quiz).data)
+
+    def _build_quiz_from_db(self, subject, all_questions):
+        """Xây dựng bài thi đầu vào từ kho câu hỏi sẵn có trong DB."""
+        import random
+        quiz = Quiz.objects.create(
+            subject=subject,
+            quiz_type='PRE_TEST',
+            title=f"Đánh giá năng lực: {subject.name} Lớp {subject.grade_level}",
+            description="Bài kiểm tra dựa trên kho câu hỏi chuẩn để xây dựng lộ trình học tập.",
+            difficulty='MIXED',
+            passing_score=50
+        )
+        
+        # Chọn ngẫu nhiên 10 câu hỏi để tạo đề
+        selected_questions = random.sample(list(all_questions), min(10, all_questions.count()))
+        
+        # Sao chép/Liên kết câu hỏi vào Quiz mới (tùy thuộc vào việc bạn muốn dùng chung Question hay copy)
+        # Ở đây tôi sẽ liên kết trực tiếp bằng cách gán quiz_id (vì Question FK quiz)
+        # Lưu ý: Trong thực tế nên tạo bảng trung gian nếu 1 Question thuộc nhiều Quiz
+        for i, q in enumerate(selected_questions, start=1):
+            q.quiz = quiz
+            q.order_num = i
+            q.save()
+            
+        return quiz
 
     def _save_ai_quiz(self, ai_data, subject):
         """Lưu câu hỏi AI sinh vào database."""
@@ -265,4 +288,179 @@ class PreTestResultView(APIView):
             "questions": q_serializer.data,
             "user_answers": submission.answers_data,   # {str(question_id): answer_id}
             "correct_count": submission.quiz.questions.count() - len(submission.wrong_chapters) # Ước tính hoặc tính chính xác hơn nếu cần
+        })
+
+
+class ChapterTestView(APIView):
+    """
+    GET /api/quiz/chapter-test/?chapter_id=<id>
+    Lay danh sach cau hoi cho mot chuong cu the (khong tao quiz moi).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        chapter_id = request.query_params.get('chapter_id')
+        print(f"DEBUG: ChapterTestView called with chapter_id={chapter_id}")
+        if not chapter_id:
+            return Response({"error": "chapter_id la bat buoc."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            from apps.curriculum.models import Chapter
+            chapter = Chapter.objects.select_related('subject').get(id=chapter_id)
+        except Chapter.DoesNotExist:
+            print(f"DEBUG: Chapter {chapter_id} not found")
+            return Response({"error": "Chuong khong ton tai."}, status=status.HTTP_404_NOT_FOUND)
+
+        # Lay tat ca cau hoi thuoc chuong nay (qua topic -> lesson -> chapter)
+        all_q = Question.objects.filter(
+            topic__lesson__chapter=chapter
+        ).prefetch_related('answers').select_related('topic')
+
+        if all_q.count() < 5:
+            print(f"DEBUG: Not enough questions for chapter {chapter_id} (found {all_q.count()}). Trying fallback to other chapters...")
+            # Fallback: Lay cau hoi tu bat ky chuong nao khac cua cung mon hoc
+            all_q = Question.objects.filter(
+                topic__lesson__chapter__subject=chapter.subject
+            ).prefetch_related('answers').select_related('topic')
+            
+            if all_q.count() < 5:
+                return Response(
+                    {"error": "Mon hoc nay hien chua co du cau hoi de tao bai test."},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            print(f"DEBUG: Fallback successful. Found {all_q.count()} total questions in subject.")
+
+        selected_questions = self._select_balanced_questions(all_q, chapter)
+
+        # Dung QuestionSerializer (khong co correct_answer/explanation) cho bai test
+        serializer = QuestionSerializer(selected_questions, many=True)
+        print(f"DEBUG: Successfully selected {len(selected_questions)} questions")
+        return Response({
+            "chapter_id": chapter.id,
+            "chapter_title": chapter.title,
+            "subject_id": chapter.subject.id,
+            "subject_name": chapter.subject.name,
+            "total_questions": len(selected_questions),
+            "questions": serializer.data
+        })
+
+    def _select_balanced_questions(self, all_q, chapter):
+        """
+        Chon cau hoi can bang: moi bai hoc co it nhat 1 cau de + 1 cau kho.
+        Tong 10 cau, phan bo tu de den kho.
+        """
+        import random
+        from apps.curriculum.models import Lesson
+
+        selected = []
+        selected_ids = set()
+        lessons = Lesson.objects.filter(chapter=chapter).order_by('order_num')
+
+        # Vong 1: Lay 1 cau de + 1 cau kho cho moi bai hoc
+        for lesson in lessons:
+            lesson_qs = all_q.filter(topic__lesson=lesson)
+            if not lesson_qs.exists():
+                continue
+
+            easy_qs = [q for q in lesson_qs if q.difficulty_level <= 2]
+            hard_qs = [q for q in lesson_qs if q.difficulty_level >= 3]
+
+            if easy_qs:
+                pick = random.choice(easy_qs)
+                selected.append(pick)
+                selected_ids.add(pick.id)
+
+            if hard_qs:
+                pick = random.choice(hard_qs)
+                if pick.id not in selected_ids:
+                    selected.append(pick)
+                    selected_ids.add(pick.id)
+
+        # Vòng 2: Bổ sung thêm nếu chưa đủ 36 câu
+        remaining = 36 - len(selected)
+        if remaining > 0:
+            leftover = [q for q in all_q if q.id not in selected_ids]
+            if leftover:
+                extra = random.sample(leftover, min(remaining, len(leftover)))
+                selected.extend(extra)
+
+        return selected
+
+class ChapterTestSubmitView(APIView):
+    """
+    POST /api/quiz/chapter-test/submit/
+    Nop bai chapter test va nhan ket qua ngay lap tuc (kem dap an dung).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        chapter_id = request.data.get('chapter_id')
+        user_answers = request.data.get('answers') # {str(question_id): answer_id}
+
+        if not chapter_id or not user_answers:
+            return Response({"error": "Thieu thong tin nop bai."}, status=400)
+
+        # Lay lai danh sach cau hoi de kiem tra dap an
+        question_ids = [int(qid) for qid in user_answers.keys()]
+        questions = Question.objects.filter(id__in=question_ids).prefetch_related('answers')
+        
+        correct_count = 0
+        total = questions.count()
+        
+        for q in questions:
+            chosen_id = user_answers.get(str(q.id))
+            correct_ans = q.answers.filter(is_correct=True).first()
+            if correct_ans and chosen_id == correct_ans.id:
+                correct_count += 1
+
+        score = round((correct_count / total) * 100, 2) if total > 0 else 0
+        
+        # Tra ve ket qua chi tiet kem giai thich
+        serializer = QuestionWithAnswerSerializer(questions, many=True)
+        
+        return Response({
+            "score": score,
+            "correct_count": correct_count,
+            "total_questions": total,
+            "questions": serializer.data,
+            "user_answers": user_answers
+        })
+
+class SeedingStatusView(APIView):
+    """
+    GET /api/quiz/seeding-status/
+    Bao cao tien do nap de thi AI tren toan he thong.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.subjects.models import Subject
+        from apps.curriculum.models import Chapter
+        from apps.quiz.models import Question
+        
+        subjects = Subject.objects.all().order_by('grade_level', 'name')
+        report = []
+        total_questions = Question.objects.count()
+
+        for subj in subjects:
+            chapters = Chapter.objects.filter(subject=subj)
+            q_count = Question.objects.filter(quiz__subject=subj).count()
+            
+            target = chapters.count() * 36
+            progress = round((q_count / target * 100), 1) if target > 0 else 0
+
+            report.append({
+                "subject": subj.name,
+                "grade": subj.grade_level,
+                "chapters_count": chapters.count(),
+                "questions_count": q_count,
+                "target_questions": target,
+                "progress_percent": progress
+            })
+
+        return Response({
+            "total_system_questions": total_questions,
+            "estimated_completion_time": "4-6 hours",
+            "status": "AI Seeding in progress...",
+            "details": report
         })

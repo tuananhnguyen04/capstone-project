@@ -84,7 +84,8 @@ class LearningPath(models.Model):
 class LearningPathItem(models.Model):
     """Từng bước cụ thể trong lộ trình học (Lesson hoặc Quiz)."""
     ITEM_TYPES = [
-        ('LESSON', 'Bài học'),
+        ('LESSON', 'Bài học lớn'),
+        ('TOPIC', 'Mục kiến thức'),
         ('QUIZ', 'Kiểm tra'),
     ]
     learning_path = models.ForeignKey(
@@ -94,6 +95,11 @@ class LearningPathItem(models.Model):
     lesson = models.ForeignKey(
         'curriculum.Lesson', null=True, blank=True, on_delete=models.SET_NULL,
         related_name='path_items'
+    )
+    topic = models.ForeignKey(
+        'curriculum.Topic', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='path_items',
+        help_text="Mục nhỏ cụ thể cần học"
     )
     quiz = models.ForeignKey(
         'quiz.Quiz', null=True, blank=True, on_delete=models.SET_NULL,

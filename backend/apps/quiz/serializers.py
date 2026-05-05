@@ -18,19 +18,29 @@ class AnswerWithCorrectSerializer(serializers.ModelSerializer):
 
 class QuestionSerializer(serializers.ModelSerializer):
     answers = AnswerSerializer(many=True, read_only=True)
+    difficulty_display = serializers.CharField(source='get_difficulty_level_display', read_only=True)
 
     class Meta:
         model = Question
-        fields = ['id', 'question_text', 'question_type', 'chapter_title', 'order_num', 'answers']
+        fields = [
+            'id', 'question_text', 'question_type', 'topic', 
+            'difficulty_level', 'difficulty_display', 
+            'chapter_title', 'order_num', 'answers'
+        ]
 
 
 class QuestionWithAnswerSerializer(serializers.ModelSerializer):
     """Dùng sau khi submit — bao gồm đáp án đúng và giải thích."""
     answers = AnswerWithCorrectSerializer(many=True, read_only=True)
+    difficulty_display = serializers.CharField(source='get_difficulty_level_display', read_only=True)
 
     class Meta:
         model = Question
-        fields = ['id', 'question_text', 'question_type', 'chapter_title', 'order_num', 'answers', 'explanation']
+        fields = [
+            'id', 'question_text', 'question_type', 'topic',
+            'difficulty_level', 'difficulty_display',
+            'chapter_title', 'order_num', 'answers', 'explanation'
+        ]
 
 
 class QuizSerializer(serializers.ModelSerializer):

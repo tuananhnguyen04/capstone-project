@@ -24,6 +24,8 @@ export const routes: Routes = [
   
   // Diagnostic Test & Learning Path
   { path: 'select-subject', loadComponent: () => import('./select-subject/select-subject').then(m => m.SelectSubject), canActivate: [authGuard] },
+  { path: 'select-chapter/:subjectId', loadComponent: () => import('./select-chapter/select-chapter').then(m => m.SelectChapter), canActivate: [authGuard] },
+  { path: 'chapter-test/:subjectId/:chapterId', loadComponent: () => import('./chapter-test/chapter-test').then(m => m.ChapterTest), canActivate: [authGuard] },
   { path: 'pre-test/:subjectId', loadComponent: () => import('./pre-test/pre-test').then(m => m.PreTest), canActivate: [authGuard] },
   { path: 'pre-test/result/:submissionId', loadComponent: () => import('./pre-test-result/pre-test-result').then(m => m.PreTestResult), canActivate: [authGuard] },
   { path: 'learning-path/:pathId', loadComponent: () => import('./learning-path/learning-path').then(m => m.LearningPathView), canActivate: [authGuard] },

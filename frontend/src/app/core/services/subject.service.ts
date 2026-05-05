@@ -22,6 +22,14 @@ export interface Subject {
   documents?: TeacherDocument[];
 }
 
+export interface Chapter {
+  id: number;
+  title: string;
+  description?: string;
+  order_num: number;
+  subject: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -56,7 +64,6 @@ export class SubjectService {
   getSubjectDetail(id: number): Observable<Subject> {
     const SUBJECT_DETAIL_KEY = makeStateKey<Subject>(`subject-${id}`);
     
-    // Check if SSR sent us the data
     if (this.transferState.hasKey(SUBJECT_DETAIL_KEY)) {
       const cached = this.transferState.get(SUBJECT_DETAIL_KEY, null);
       if (cached) {
@@ -65,14 +72,16 @@ export class SubjectService {
       }
     }
 
-    // Otherwise, fetch it
     return this.http.get<Subject>(`${this.apiUrl}/${id}/`).pipe(
       tap((data) => {
-        // Only set the state if running on the server
         if (isPlatformServer(this.platformId)) {
           this.transferState.set(SUBJECT_DETAIL_KEY, data);
         }
       })
     );
+  }
+
+  getChapters(subjectId: number): Observable<Chapter[]> {
+    return this.http.get<Chapter[]>(`${getBackendUrl(this.platformId)}/api/curriculum/chapters/?subject_id=${subjectId}`);
   }
 }

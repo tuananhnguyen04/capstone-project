@@ -132,15 +132,12 @@ export class PreTest implements OnInit, OnDestroy {
     });
   }
 
-  /** Chuyển sang chat sau khi đã có lộ trình */
+  /** Chuyển sang Dashboard để xem lộ trình học tập mới */
   startLearning() {
-    if (!this.submissionResult) return;
-
-    this.router.navigate(['/chat', this.submissionResult.subject_id], {
+    this.router.navigate(['/dashboard'], {
       queryParams: {
-        pathId: this.submissionResult.learning_path_id,
-        subjectName: this.submissionResult.subject_name,
-        mode: 'guided'
+        newPathCreated: 'true',
+        subjectId: this.subjectId
       }
     });
   }

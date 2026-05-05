@@ -156,6 +156,7 @@ def create_learning_path(request):
             if should_add_lessons:
                 lessons = Lesson.objects.filter(chapter=chapter).order_by('order_num')
                 for lesson in lessons:
+                    # Tạo bước Bài học lớn (Tổng quan)
                     LearningPathItem.objects.create(
                         learning_path=path,
                         item_type='LESSON',
@@ -165,6 +166,19 @@ def create_learning_path(request):
                     )
                     order += 1
                     items_created += 1
+
+                    # MỚI: Tạo các bước cho từng Mục kiến thức nhỏ (Topic) bên trong
+                    topics = lesson.topics.all().order_by('order_num')
+                    for topic in topics:
+                        LearningPathItem.objects.create(
+                            learning_path=path,
+                            item_type='TOPIC',
+                            topic=topic,
+                            order_num=order,
+                            is_unlocked=False, # Sẽ mở khóa sau khi xong Lesson hoặc Topic trước
+                        )
+                        order += 1
+                        items_created += 1
 
             if should_add_quiz:
                 post_quizzes = Quiz.objects.filter(subject=subject, quiz_type='POST_TEST')

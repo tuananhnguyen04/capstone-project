@@ -14,6 +14,9 @@ export interface PreTestQuestion {
   question_text: string;
   explanation: string;
   chapter_title: string;
+  difficulty_level?: number;
+  difficulty_display?: string;
+  topic?: number;
   answers: PreTestAnswer[];
 }
 

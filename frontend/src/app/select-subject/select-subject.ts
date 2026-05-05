@@ -59,8 +59,8 @@ export class SelectSubject implements OnInit {
       const pathId = this.getLearningPathId(subjectId);
       this.router.navigate(['/learning-path', pathId]);
     } else {
-      // Chưa có lộ trình -> làm Pre-test đo lường đầu vào
-      this.router.navigate(['/pre-test', subjectId]);
+      // Chưa có lộ trình -> chọn Chương để làm test đầu vào
+      this.router.navigate(['/select-chapter', subjectId]);
     }
   }
 }

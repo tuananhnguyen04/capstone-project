@@ -64,6 +64,8 @@ echo 📦 Dang chay database migrations...
 
 echo 💾 Dang nap du lieu khoi tao (Mon hoc, Danh muc ^& Sach giao khoa)...
 %DOCKER_CMD% exec backend python scripts/init_data.py
+%DOCKER_CMD% exec backend python scripts/seed_subjects.py
+%DOCKER_CMD% exec backend python scripts/seed_curriculum_v2.py
 
 echo 🔄 Dang dong bo cau truc sach giao khoa (Chapters/Lessons)...
 %DOCKER_CMD% exec backend python manage.py sync_textbooks
@@ -71,5 +73,18 @@ echo 🔄 Dang dong bo cau truc sach giao khoa (Chapters/Lessons)...
 echo 🏰 Dang nap du lieu Dau truong ^& Cua hang...
 %DOCKER_CMD% exec backend python seed_arena.py
 
-echo ✨ He thong da san sang! Truy cap http://localhost:4200 de bat dau.
+echo 🏅 Dang nap danh sach 30 Huy hieu Bao tang...
+%DOCKER_CMD% exec backend python manage.py seed_badges
+
+echo 📊 Dang kiem tra va khoi tao thong ke cho nguoi dung...
+%DOCKER_CMD% exec backend python manage.py shell -c "from django.contrib.auth import get_user_model; from apps.gamification.models import UserStat; User = get_user_model(); [UserStat.objects.get_or_create(user=u) for u in User.objects.all()]; print('Da dong bo thong ke.')"
+
+echo 🧠 Dang kich hoat ENGINE AI (Doc sach Giao khoa ^& Soan de)...
+echo    (Luu y: Qua trinh nay se chay ngam tai Background de khong lam gian doan ban)
+docker exec -d edututor_backend python scripts/seed_pretest_ai_v3.py
+docker exec -d edututor_backend python scripts/pro_rag_seeder.py
+
+echo ✨ He thong da san sang! 
+echo 📚 Kho de thi AI dang duoc tu dong nap tai Background.
+echo 🌐 Truy cap http://localhost:4200 de bat dau.
 pause

@@ -13,6 +13,7 @@
   "packageManager": "npm@10.9.2",
   "dependencies": {
     "@abacritt/angularx-social-login": "^2.5.1",
+    "@angular/animations": "^21.2.11",
     "@angular/common": "^21.2.0",
     "@angular/compiler": "^21.2.0",
     "@angular/core": "^21.2.0",
@@ -25,6 +26,7 @@
     "express": "^5.1.0",
     "katex": "^0.16.44",
     "marked": "^9.1.6",
+    "ngx-toastr": "^20.0.5",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
