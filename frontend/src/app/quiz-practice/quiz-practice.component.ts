@@ -2,7 +2,7 @@ import {
   Component, OnInit, OnDestroy, inject, PLATFORM_ID, ChangeDetectorRef
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { SubjectService, Subject, TeacherDocument } from '../core/services/subject.service';
@@ -260,5 +260,62 @@ export class QuizPracticeComponent implements OnInit, OnDestroy {
     this.currentIndex = 0;
     this.errorMessage = '';
     this.quizState = 'topic_select';
+  }
+
+  // ─ AI Review: Phân tích lỗi sai tự động ─
+
+  private router = inject(Router);
+
+  /**
+   * Tổng hợp các câu sai thành prompt chi tiết để AI phân tích và dạy lại
+   */
+  getWrongAnalysis(): string {
+    const wrongQuestions = this.questions.filter(q => q.is_correct === false);
+    if (wrongQuestions.length === 0) return '';
+
+    const topicName = this.selectionDisplay;
+    let analysis = `[CHẾ ĐỘ: PHÂN TÍCH LỖI SAI - TỰ ĐỘNG DẠY LẠI]\n\n`;
+    analysis += `Tôi vừa luyện tập "${topicName}" và sai ${wrongQuestions.length}/${this.questions.length} câu (Điểm: ${this.scorePercent}%).\n\n`;
+    analysis += `Dưới đây là các câu tôi trả lời SAI. Hãy phân tích từng câu:\n\n`;
+
+    wrongQuestions.forEach((q, i) => {
+      const userAnswer = q.selected_index !== null ? q.options[q.selected_index] : 'Chưa chọn';
+      const correctAnswer = q.options[q.correct_index];
+      analysis += `--- Câu ${i + 1} ---\n`;
+      analysis += `📌 Đề bài: ${q.question}\n`;
+      analysis += `❌ Tôi chọn: ${userAnswer}\n`;
+      analysis += `✅ Đáp án đúng: ${correctAnswer}\n`;
+      if (q.explanation) {
+        analysis += `💡 Giải thích: ${q.explanation}\n`;
+      }
+      analysis += `\n`;
+    });
+
+    analysis += `\nYêu cầu:\n`;
+    analysis += `1. Phân tích chi tiết TẠI SAO tôi sai từng câu (lỗi tư duy gì?)\n`;
+    analysis += `2. Giảng lại kiến thức trọng tâm liên quan đến các câu sai\n`;
+    analysis += `3. Cho tôi 2-3 bài tập tương tự để luyện lại\n`;
+    analysis += `4. Tóm tắt những điểm cần ghi nhớ để không sai lại`;
+
+    return analysis;
+  }
+
+  /**
+   * Chuyển đến AI Chat với context phân tích lỗi sai tự động.
+   * AI sẽ nhận prompt và bắt đầu dạy lại ngay — học sinh không cần hỏi.
+   */
+  goToAIReview(): void {
+    const analysis = this.getWrongAnalysis();
+    if (!analysis) {
+      // Đúng hết → không cần ôn
+      return;
+    }
+
+    // Lưu prompt vào sessionStorage để ChatComponent tự gửi
+    sessionStorage.setItem('ai_review_context', analysis);
+    sessionStorage.setItem('ai_review_subject_id', String(this.subjectId));
+
+    // Navigate đến AI Chat
+    this.router.navigate(['/chat', this.subjectId]);
   }
 }

@@ -232,12 +232,17 @@
         </div>
 
         <div class="result-actions">
-          <button class="btn-retry" (click)="retryNewTopic()">
-            <i class="fas fa-rotate-right"></i> Làm bài khác
+          <button class="btn-ai-review" (click)="goToAIReview()" *ngIf="correctCount < questions.length">
+            <i class="fas fa-robot"></i> AI dạy lại kiến thức hổng
           </button>
-          <a class="btn-study" [routerLink]="['/chat', subjectId]">
-            <i class="fas fa-comments"></i> Hỏi AI về bài sai
-          </a>
+          <div class="result-actions-row">
+            <button class="btn-retry" (click)="retryNewTopic()">
+              <i class="fas fa-rotate-right"></i> Làm bài khác
+            </button>
+            <a class="btn-study" [routerLink]="['/chat', subjectId]">
+              <i class="fas fa-comments"></i> Quay lại học
+            </a>
+          </div>
         </div>
       </div>
 

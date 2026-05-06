@@ -1,110 +1,151 @@
 <div class="lesson-page" *ngIf="!isLoading && learningPath && currentItem">
-  
-  <!-- LEFT PANEL: CONTENT & PROGRESS -->
-  <div class="lesson-content-panel">
-    
-    <!-- Header with breadcrumb and back button -->
-    <header class="lesson-header">
-      <button class="btn-back" [routerLink]="['/learning-path', pathId]">
-        <i class="fas fa-arrow-left"></i>
+
+  <!-- ══════ STUDY GUIDE (Collapsible Left Panel) ══════ -->
+  <aside class="study-sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <button class="btn-toggle-sidebar" (click)="toggleSidebar()">
+        <i class="fas" [ngClass]="isSidebarCollapsed ? 'fa-chevron-right' : 'fa-chevron-left'"></i>
       </button>
-      <div class="lesson-info-top">
-        <span class="subject-tag">{{ learningPath.subject_name }}</span>
-        <h1 class="lesson-title">{{ currentItem.lesson_title || currentItem.quiz_title }}</h1>
+      <div class="sidebar-title-group" *ngIf="!isSidebarCollapsed">
+        <span class="sidebar-label">Hướng dẫn học</span>
+      </div>
+    </div>
+
+    <div class="sidebar-content" *ngIf="!isSidebarCollapsed">
+      <!-- Lesson Info -->
+      <div class="info-card">
+        <span class="info-tag">{{ learningPath.subject_name }}</span>
+        <h2 class="lesson-title-sidebar">{{ currentItem.lesson_title || currentItem.quiz_title }}</h2>
+        <p class="chapter-name">
+          <i class="fas fa-bookmark"></i> 
+          Chương: {{ currentItem.chapter_name || 'Kiến thức trọng tâm' }}
+        </p>
+      </div>
+
+      <!-- Mastery Indicator -->
+      <div class="mastery-card" *ngIf="currentItem.mastery_level">
+        <div class="mastery-header">
+          <i class="fas fa-signal"></i> Mức độ thành thạo
+        </div>
+        <div class="mastery-bar">
+          <div class="mastery-level" 
+               [class.level-red]="currentItem.mastery_level === 'RED'"
+               [class.level-yellow]="currentItem.mastery_level === 'YELLOW'"
+               [class.level-green]="currentItem.mastery_level === 'GREEN'">
+            {{ currentItem.mastery_level === 'RED' ? 'Cần học kỹ' : (currentItem.mastery_level === 'YELLOW' ? 'Cần ôn tập' : 'Đã vững') }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Learning Methodology -->
+      <div class="method-card">
+        <h4 class="method-title"><i class="fas fa-lightbulb"></i> Phương pháp học</h4>
+        <div class="method-steps">
+          <div class="method-step" [class.active]="activeStep >= 1">
+            <div class="step-num">1</div>
+            <div class="step-text">
+              <strong>Hỏi AI Tutor</strong>
+              <span>Đặt câu hỏi về bài học, AI sẽ giảng giải cá nhân hóa</span>
+            </div>
+          </div>
+          <div class="method-step" [class.active]="activeStep >= 2">
+            <div class="step-num">2</div>
+            <div class="step-text">
+              <strong>Luyện tập với ví dụ</strong>
+              <span>Yêu cầu AI đưa bài tập để luyện giải</span>
+            </div>
+          </div>
+          <div class="method-step" [class.active]="activeStep >= 3">
+            <div class="step-num">3</div>
+            <div class="step-text">
+              <strong>Kiểm tra kiến thức</strong>
+              <span>Hoàn thành bài và làm Chapter Test</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Prompts -->
+      <div class="quick-prompts">
+        <h4 class="prompts-title"><i class="fas fa-magic"></i> Gợi ý hỏi AI</h4>
+        <button class="prompt-chip" (click)="sendQuickPrompt('Giảng giải bài này cho tôi từ đầu')">
+          📖 Giảng từ đầu
+        </button>
+        <button class="prompt-chip" (click)="sendQuickPrompt('Cho tôi ví dụ cụ thể về bài này')">
+          💡 Cho ví dụ
+        </button>
+        <button class="prompt-chip" (click)="sendQuickPrompt('Tóm tắt kiến thức trọng tâm')">
+          📝 Tóm tắt
+        </button>
+        <button class="prompt-chip" (click)="sendQuickPrompt('Cho tôi 3 bài tập luyện')">
+          ✏️ Bài tập
+        </button>
+      </div>
+
+      <!-- Reference Materials -->
+      <div class="ref-card" *ngIf="safePdfUrl">
+        <h4 class="ref-title"><i class="fas fa-book"></i> Tài liệu tham khảo</h4>
+        <button class="ref-btn" (click)="togglePdf()">
+          <i class="fas fa-file-pdf"></i>
+          {{ showPdf ? 'Ẩn sách giáo khoa' : 'Mở sách giáo khoa' }}
+        </button>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="sidebar-actions">
+        <button class="btn-chapter-test" (click)="goToChapterTest()">
+          <i class="fas fa-clipboard-check"></i> Kiểm tra Chương
+        </button>
+        <button (click)="completeLesson()" [disabled]="isCompleting" class="btn-complete-lesson">
+          <span *ngIf="!isCompleting">
+            <i class="fas fa-check-circle"></i> Hoàn thành bài học
+          </span>
+          <span *ngIf="isCompleting" class="spinner-small"></span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ══════ MAIN LEARNING AREA (AI Chat) ══════ -->
+  <main class="learning-main">
+    <!-- Top Bar -->
+    <header class="learning-topbar">
+      <div class="topbar-left">
+        <button class="btn-back" [routerLink]="['/learning-path', pathId]">
+          <i class="fas fa-arrow-left"></i>
+        </button>
+        <div class="topbar-info">
+          <span class="topbar-subject">{{ learningPath.subject_name }}</span>
+          <span class="topbar-lesson">{{ currentItem.lesson_title || currentItem.quiz_title }}</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn-toggle-sidebar-mobile" (click)="toggleSidebar()">
+          <i class="fas fa-bars"></i>
+        </button>
       </div>
     </header>
 
-    <!-- Main Content Area (Scrollable) -->
-    <main class="lesson-main">
-      <div class="content-card animate-fade-in">
-        <div class="card-badges">
-          <span class="badge type-badge">{{ currentItem.item_type === 'LESSON' ? 'Lý thuyết' : 'Bài tập' }}</span>
-          <span class="badge time-badge"><i class="far fa-clock"></i> 15-20 phút</span>
+    <!-- PDF Viewer (Toggled) -->
+    <div class="pdf-overlay" *ngIf="showPdf && safePdfUrl">
+      <div class="pdf-panel">
+        <div class="pdf-header">
+          <h3><i class="fas fa-book"></i> Sách giáo khoa</h3>
+          <button class="btn-close-pdf" (click)="togglePdf()"><i class="fas fa-times"></i></button>
         </div>
-
-        <section class="lesson-description">
-          <h2 class="section-title">Mục tiêu bài học</h2>
-          <div class="objectives-grid">
-            <div class="objective-item">
-              <i class="fas fa-check-circle"></i>
-              <span>{{ currentItem.lesson?.description || currentItem.quiz?.description || 'Nắm vững kiến thức trọng tâm của bài học.' }}</span>
-            </div>
-            <div class="objective-item">
-              <i class="fas fa-check-circle"></i>
-              <span>Áp dụng kiến thức để giải quyết các tình huống thực tế.</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- [NEW] Key Concepts Section -->
-        <section class="key-concepts">
-          <h3 class="subsection-title">Từ khóa cốt lõi</h3>
-          <div class="concept-chips">
-            <span class="concept-chip"># {{ learningPath.subject_name }}</span>
-            <span class="concept-chip"># Kiến thức nền tảng</span>
-            <span class="concept-chip"># Tư duy hệ thống</span>
-          </div>
-        </section>
-
-        <!-- [NEW] View Mode Toggles -->
-        <div class="material-tabs">
-          <button class="tab-btn" [class.active]="viewMode === 'mindmap'" (click)="setViewMode('mindmap')">
-            <i class="fas fa-project-diagram"></i> Sơ đồ tư duy
-          </button>
-          <button class="tab-btn" [class.active]="viewMode === 'pdf'" (click)="setViewMode('pdf')" [disabled]="!safePdfUrl">
-            <i class="fas fa-book"></i> Sách giáo khoa
-          </button>
-        </div>
-
-        <!-- [NEW] Interactive Display Area -->
-        <div class="material-container">
-          <div class="material-visual mindmap-view" [class.hidden]="viewMode !== 'mindmap'">
-            <div class="mermaid-wrapper">
-              <div class="mermaid">
-                {{ mindmapCode }}
-              </div>
-            </div>
-            <div class="mindmap-hint">
-              <i class="fas fa-lightbulb"></i>
-              <span>Mẹo: Nhìn sơ đồ để đặt câu hỏi trọng tâm cho AI.</span>
-            </div>
-          </div>
-
-          <div class="material-visual pdf-view" [class.hidden]="viewMode !== 'pdf'">
-            <div class="pdf-viewer-container" *ngIf="safePdfUrl">
-              <iframe [src]="safePdfUrl" width="100%" height="500px" frameborder="0"></iframe>
-            </div>
-            <div class="visual-placeholder" *ngIf="!safePdfUrl">
-              <p>Môn học này chưa có tài liệu PDF đi kèm.</p>
-            </div>
-          </div>
-        </div>
-
-        <footer class="lesson-footer">
-          <div class="footer-info">
-            <i class="fas fa-info-circle"></i>
-            <span>Bạn đã sẵn sàng để ghi nhận tiến độ chưa?</span>
-          </div>
-          <button (click)="completeLesson()" [disabled]="isCompleting" class="btn-complete-lesson">
-            <span *ngIf="!isCompleting">
-              <i class="fas fa-check-circle"></i> Hoàn thành Bài Học
-            </span>
-            <span *ngIf="isCompleting" class="spinner-small"></span>
-          </button>
-        </footer>
+        <iframe [src]="safePdfUrl" width="100%" height="100%" frameborder="0"></iframe>
       </div>
-    </main>
+    </div>
 
-  </div>
-
-  <!-- RIGHT PANEL: AI TUTOR (EMBEDDED CHAT) -->
-  <div class="lesson-chat-panel">
-    <app-chat 
-        [isEmbedded]="true" 
-        [subjectId]="learningPath.subject" 
-        [lessonContext]="lessonContext">
-    </app-chat>
-  </div>
+    <!-- AI Tutor Chat (PRIMARY LEARNING TOOL) -->
+    <div class="chat-container">
+      <app-chat 
+          [isEmbedded]="true" 
+          [subjectId]="learningPath.subject" 
+          [lessonContext]="lessonContext">
+      </app-chat>
+    </div>
+  </main>
 
 </div>
 

@@ -84,10 +84,15 @@
       <div *ngFor="let item of learningPath.items; let i = index" 
            class="timeline-node animate-entrance"
            [style.--delay]="(400 + i * 100) + 'ms'"
+           (click)="item.is_unlocked && startItem(item)"
+           style="cursor: pointer;"
            [ngClass]="{
              'is-completed': item.status === 'COMPLETED',
              'is-active': item.is_unlocked && item.status !== 'COMPLETED',
-             'is-locked': !item.is_unlocked && item.status !== 'COMPLETED'
+             'is-locked': !item.is_unlocked && item.status !== 'COMPLETED',
+             'mastery-red': getMilestoneColor(item) === 'mastery-red',
+             'mastery-yellow': getMilestoneColor(item) === 'mastery-yellow',
+             'mastery-green': getMilestoneColor(item) === 'mastery-green'
            }">
         
         <!-- Timeline Line & Marker -->
@@ -115,10 +120,10 @@
             </div>
             
             <h3 class="node-title">
-              {{ item.item_type === 'LESSON' ? item.lesson?.title : item.quiz?.title }}
+              {{ item.item_type === 'LESSON' ? (item.lesson?.title || 'Ôn tập kiến thức') : (item.quiz?.title || 'Kiểm tra năng lực') }}
             </h3>
             <p class="node-desc">
-              {{ item.item_type === 'LESSON' ? item.lesson?.description : item.quiz?.description }}
+              Chương: <strong>{{ item.chapter_name || 'Kiến thức trọng tâm' }}</strong>
             </p>
           </div>
 

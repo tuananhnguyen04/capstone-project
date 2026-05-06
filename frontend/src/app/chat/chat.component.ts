@@ -276,6 +276,38 @@ export class ChatComponent implements OnInit, OnChanges, AfterViewChecked {
             this.sendMessage();
           }, 500);
         }
+
+        // [NEW] Tự động phân tích lỗi sai từ Quiz Practice (nếu có)
+        if (!this.isEmbedded && !this.hasStartedAutoMessage) {
+          const reviewContext = sessionStorage.getItem('ai_review_context');
+          if (reviewContext) {
+            this.hasStartedAutoMessage = true;
+            // Xóa ngay để tránh gửi lại khi reload
+            sessionStorage.removeItem('ai_review_context');
+            sessionStorage.removeItem('ai_review_subject_id');
+            sessionStorage.removeItem('ai_review_chapter');
+            
+            setTimeout(() => {
+              this.newMessage = reviewContext;
+              this.sendMessage();
+            }, 800);
+          }
+        }
+
+        // [NEW] Tự động khởi tạo AI Tutor Mode từ Pre-test (nếu có)
+        if (!this.isEmbedded && !this.hasStartedAutoMessage) {
+          const tutorContext = sessionStorage.getItem('ai_tutor_context');
+          if (tutorContext) {
+            this.hasStartedAutoMessage = true;
+            // Xóa ngay để tránh gửi lại khi reload
+            sessionStorage.removeItem('ai_tutor_context');
+            
+            setTimeout(() => {
+              this.newMessage = tutorContext;
+              this.sendMessage();
+            }, 800);
+          }
+        }
       },
       error: (err) => {
         console.error('Error loading subject', err);

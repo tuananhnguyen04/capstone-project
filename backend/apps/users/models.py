@@ -133,6 +133,16 @@ class LearningProgress(models.Model):
         max_digits=5, decimal_places=2, null=True, blank=True,
         help_text="Điểm quiz nếu item là QUIZ"
     )
+    mastery_level = models.CharField(
+        max_length=20,
+        choices=[('RED', 'Yếu'), ('YELLOW', 'Cần cố gắng'), ('GREEN', 'Thành thạo')],
+        default='RED',
+        help_text="Mức độ thông thạo theo hệ thống Đèn giao thông"
+    )
+    error_tags = models.JSONField(
+        default=list, blank=True,
+        help_text="Lưu các tag lỗi sai để AI phân tích nguyên nhân (ví dụ: 'ẩu', 'hổng-kiến-thức')"
+    )
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -62,4 +62,20 @@ export class LearningPathView implements OnInit {
       default: return 'Khác';
     }
   }
+
+  getMilestoneColor(item: LearningPathItem): string {
+    // Nếu AI không chẩn đoán hoặc chương này chưa được test
+    if (!item.mastery_level) return 'mastery-default';
+    
+    switch (item.mastery_level.toUpperCase()) {
+      case 'RED': return 'mastery-red';
+      case 'YELLOW': return 'mastery-yellow';
+      case 'GREEN': return 'mastery-green';
+      default: return 'mastery-default';
+    }
+  }
+
+  startItem(item: LearningPathItem) {
+    this.openItem(item);
+  }
 }

@@ -248,14 +248,19 @@ async def generate_quiz(request: QuizGenerateRequest):
         subject_instructions = "Hãy soạn câu hỏi chuẩn sư phạm, bám sát nội dung cung cấp."
 
     prompt_text = (
-        f"BẠN LÀ CHUYÊN GIA BIÊN SOẠN ĐỀ THI CỦA BỘ GIÁO DỤC VIỆT NAM.\n"
-        f"DỰA VÀO NỘI DUNG SÁCH GIÁO KHOA SAU ĐÂY:\n"
-        f"--- NỘI DUNG SÁCH ---\n"
+        f"BẠN LÀ SIÊU GIA SƯ AI (EXPERT AI TUTOR) THEO PHƯƠNG PHÁP ADAPTIVE LEARNING.\n"
+        f"Mục tiêu: Giúp học sinh làm chủ bài học: \"{target_topic}\" (Lớp {request.grade_level}).\n\n"
+        f"QUY TẮC GIẢNG DẠY (BẮT BUỘC):\n"
+        f"1. MICRO-LEARNING: Chia nhỏ kiến thức thành từng hạt nhân. Không giảng giải quá dài.\n"
+        f"2. SOCRATIC METHOD: Đặt câu hỏi gợi mở để học sinh tự suy luận. Không đưa đáp án ngay.\n"
+        f"3. SCAFFOLDING (GIÀN GIÁO): Hỗ trợ vừa đủ, khi học sinh tiến bộ thì rút dần sự hỗ trợ.\n"
+        f"4. ERROR ANALYSIS: Nếu có thông tin lỗi sai, hãy phân tích 'Tại sao' học sinh sai (do ẩu hay do hổng kiến thức).\n\n"
+        f"--- NỘI DUNG SÁCH GIÁO KHOA CHUẨN ---\n"
         f"{custom_context if custom_context else lesson_content}\n"
         f"--- KẾT THÚC ---\n\n"
-        f"YÊU CẦU: Soạn {request.num_questions} câu hỏi cho bài: \"{target_topic}\" (Lớp {request.grade_level}).\n"
+        f"YÊU CẦU: Soạn {request.num_questions} câu hỏi luyện tập sâu sắc cho bài này.\n"
         f"{subject_instructions}\n"
-        "ĐẢM BẢO: Câu hỏi sâu sắc, ngôn ngữ chuyên nghiệp, giải thích chi tiết và có tâm."
+        "ĐẢM BẢO: Câu hỏi mang tính ứng dụng cao, giải thích có tâm và truyền cảm hứng."
     )
 
     try:
@@ -334,36 +339,47 @@ class PreTestEvaluateRequest(BaseModel):
 async def evaluate_pretest(request: PreTestEvaluateRequest):
     llm = AgentFactory.get_llm()
     
+    # ── [NÂNG CẤP] Xử lý dữ liệu chẩn đoán chi tiết ──
+    chapter_performance = ""
+    if request.chapter_scores:
+        chapter_performance = "\nĐIỂM CHI TIẾT THEO CHƯƠNG:\n"
+        for ch, s in request.chapter_scores.items():
+            chapter_performance += f"- {ch}: {s}%\n"
+
     prompt_text = (
-        f"Học sinh lớp {request.grade_level} vừa hoàn thành bài test đầu vào môn {request.subject_name}.\n"
-        f"Điểm số: {request.score}/100.\n"
-        f"Các chương yếu (làm sai nhiều): {', '.join(request.wrong_chapters)}.\n"
-        f"Chi tiết điểm từng chương: {json.dumps(request.chapter_scores)}.\n"
-        "Hãy phân tích và đưa ra 1 trong 3 chiến lược học tập: 'foundation' (yếu), 'standard' (trung bình), 'advanced' (giỏi).\n"
-        "Kèm theo một đoạn phản hồi ngắn gọn, khích lệ cho học sinh.\n"
-        "Yêu cầu trả về định dạng JSON: {\"strategy\": \"...\", \"feedback\": \"...\"}"
+        f"BẠN LÀ CHUYÊN GIA GIÁO DỤC CÁ NHÂN HÓA.\n"
+        f"Học sinh (Lớp {request.grade_level}) vừa hoàn thành bài Pre-test môn {request.subject_name}.\n"
+        f"TỔNG ĐIỂM: {request.score}%\n"
+        f"{chapter_performance}\n"
+        f"Dựa trên dữ liệu trên, hãy thực hiện:\n"
+        f"1. Phân loại Mastery (Đỏ/Vàng/Xanh) cho từng chương:\n"
+        f"   - RED (Đỏ - <50%): Hổng kiến thức nặng, cần học lại từ đầu.\n"
+        f"   - YELLOW (Vàng - 50-84%): Nắm được cơ bản nhưng còn nhầm lẫn, cần luyện tập thêm.\n"
+        f"   - GREEN (Xanh - >=85%): Đã làm chủ, có thể bỏ qua.\n"
+        f"2. Xác định 'Root Cause' (Nguyên nhân): Học sinh đang gặp vấn đề gì? (ẩu, hổng nền tảng, hay tư duy chưa tới).\n"
+        f"3. Đề xuất Strategy: 'foundation', 'standard', hoặc 'advanced'.\n\n"
+        f"TRẢ VỀ JSON DUY NHẤT: \n"
+        f"{{\n"
+        f"  \"strategy\": \"...\",\n"
+        f"  \"feedback\": \"... (viết ngắn gọn, khích lệ)\",\n"
+        f"  \"mastery_map\": {{\"Tên chương\": \"RED/YELLOW/GREEN\", ...}},\n"
+        f"  \"error_analysis\": [\"tag1\", \"tag2\", ...]\n"
+        f"}}"
     )
 
     try:
-        # Sử dụng JSON mode hoặc đơn giản là invoke rồi parse
         resp = await asyncio.to_thread(llm.invoke, prompt_text)
         content = resp.content
-        
-        # Parse JSON từ content (AI thường trả về markdown code block)
         import re
         json_match = re.search(r'\{.*\}', content, re.DOTALL)
-        if json_match:
-            data = json.loads(json_match.group())
-        else:
-            # Fallback nếu không có JSON
-            data = {"strategy": "standard", "feedback": "AI đã ghi nhận kết quả của bạn."}
+        data = json.loads(json_match.group()) if json_match else {"strategy": "standard", "feedback": "Đã ghi nhận kết quả."}
 
-        # ── QUAN TRỌNG: Gọi ngược về Backend để tạo Learning Path ──
+        # ── QUAN TRỌNG: Gửi Mastery Map về Backend ──
         backend_url = os.environ.get("DJANGO_BACKEND_URL", "http://backend:8000")
         internal_key = os.environ.get("INTERNAL_API_KEY", "internal-service-key-2024")
         
         async with httpx.AsyncClient() as client:
-            await client.post(
+            backend_resp = await client.post(
                 f"{backend_url}/api/internal/create-learning-path/",
                 json={
                     "user_id": request.user_id,
@@ -371,14 +387,18 @@ async def evaluate_pretest(request: PreTestEvaluateRequest):
                     "score": request.score,
                     "strategy": data.get("strategy", "standard"),
                     "ai_feedback": data.get("feedback", ""),
-                    "wrong_chapters": request.wrong_chapters,
-                    "chapter_scores": request.chapter_scores
+                    "mastery_map": data.get("mastery_map", {}),
+                    "error_tags": data.get("error_analysis", [])
                 },
                 headers={"X-Internal-Key": internal_key},
                 timeout=30.0
             )
+            
+            # ── [MỚI] Lấy ID từ Backend để trả về cho Frontend ──
+            if backend_resp.status_code == 200:
+                data['learning_path_id'] = backend_resp.json().get('learning_path_id')
 
-        return {"status": "ok", "analysis": data}
+        return {"status": "ok", "analysis": data, "learning_path_id": data.get('learning_path_id')}
     except Exception as e:
         print(f"❌ [PreTest Eval Error]: {e}")
         return {"status": "error", "message": str(e)}
@@ -406,11 +426,13 @@ async def extract_pages_endpoint(request: ExtractPagesRequest):
     try:
         content = await extract_pages_content(request.pdf_path, request.start_page, request.end_page)
         if content is None:
-            raise HTTPException(status_code=400, detail="Không thể đọc được trang sách.")
+            return {"status": "error", "message": "Không thể trích xuất nội dung từ PDF."}
         return {"status": "success", "content": content}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"❌ [Extract Pages Error]: {e}")
+        return {"status": "error", "message": str(e)}
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
+    # Tắt reload trong docker để tránh lỗi Watchfiles I/O
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=False)

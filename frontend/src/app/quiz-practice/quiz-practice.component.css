@@ -943,6 +943,45 @@
 
 .result-actions {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* AI Review — nút nổi bật nhất, khuyến khích học lại */
+.btn-ai-review {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 24px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(139, 92, 246, 0.2));
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  color: #a5b4fc;
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
+  animation: ai-glow 2s ease-in-out infinite alternate;
+  text-decoration: none;
+}
+.btn-ai-review i {
+  font-size: 18px;
+}
+.btn-ai-review:hover {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.35), rgba(139, 92, 246, 0.35));
+  box-shadow: 0 0 30px rgba(99, 102, 241, 0.3);
+  transform: translateY(-2px);
+}
+@keyframes ai-glow {
+  0% { box-shadow: 0 0 15px rgba(99, 102, 241, 0.1); }
+  100% { box-shadow: 0 0 25px rgba(99, 102, 241, 0.25); }
+}
+
+.result-actions-row {
+  display: flex;
   gap: 12px;
 }
 

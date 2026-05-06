@@ -1,12 +1,10 @@
-import { Component, OnInit, inject, PLATFORM_ID } from '@angular/core';
+import { Component, OnInit, inject, PLATFORM_ID, ViewChild } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LearningPathService, LearningPath, LearningPathItem } from '../core/services/learning-path.service';
 import { SubjectService, Subject, TeacherDocument } from '../core/services/subject.service';
 import { ChatComponent } from '../chat/chat.component';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-
-declare const mermaid: any;
 
 @Component({
   selector: 'app-lesson-view',
@@ -16,6 +14,8 @@ declare const mermaid: any;
   styleUrls: ['./lesson-view.css']
 })
 export class LessonView implements OnInit {
+  @ViewChild(ChatComponent) chatComponent!: ChatComponent;
+
   pathId!: number;
   itemId!: number;
   learningPath: LearningPath | null = null;
@@ -24,11 +24,14 @@ export class LessonView implements OnInit {
   isLoading = true;
   isCompleting = false;
   
+  // UI State
+  isSidebarCollapsed = false;
+  showPdf = false;
+  activeStep = 1; // Phương pháp học hiện tại (1-3)
+  
   subject: Subject | null = null;
   selectedDocument: TeacherDocument | null = null;
   safePdfUrl: SafeResourceUrl | null = null;
-  mindmapCode: string = '';
-  viewMode: 'mindmap' | 'pdf' = 'mindmap';
 
   private platformId = inject(PLATFORM_ID);
   private subjectService = inject(SubjectService);
@@ -58,7 +61,6 @@ export class LessonView implements OnInit {
         this.learningPath = res;
         this.currentItem = res.items.find(i => i.id === this.itemId) || null;
         
-        // [NEW] Tải thêm tài liệu môn học để hiển thị trực quan
         if (this.learningPath?.subject) {
           this.loadSubjectDetails(this.learningPath.subject);
         } else {
@@ -77,7 +79,6 @@ export class LessonView implements OnInit {
       next: (res) => {
         this.subject = res;
         
-        // [FIX] Khôi phục logic tải PDF để dùng cho Tab Sách giáo khoa
         if (res.documents && res.documents.length > 0) {
           this.selectedDocument = res.documents[0];
           if (this.selectedDocument.pdf_file) {
@@ -92,12 +93,7 @@ export class LessonView implements OnInit {
           }
         }
 
-        this.generateMindmap();
         this.isLoading = false;
-        
-        if (isPlatformBrowser(this.platformId)) {
-          setTimeout(() => this.renderMermaid(), 500);
-        }
       },
       error: (err) => {
         console.error('Error loading subject details', err);
@@ -106,54 +102,66 @@ export class LessonView implements OnInit {
     });
   }
 
-  setViewMode(mode: 'mindmap' | 'pdf') {
-    this.viewMode = mode;
-    if (mode === 'mindmap') {
-      setTimeout(() => this.renderMermaid(), 100);
+  // ── UI Actions ──
+
+  toggleSidebar() {
+    this.isSidebarCollapsed = !this.isSidebarCollapsed;
+  }
+
+  togglePdf() {
+    this.showPdf = !this.showPdf;
+  }
+
+  /**
+   * Gửi gợi ý nhanh vào AI Chat thông qua ViewChild.
+   * ChatComponent có property `newMessage` và method `sendMessage()`.
+   */
+  sendQuickPrompt(prompt: string) {
+    if (!this.chatComponent) return;
+    
+    // Đặt nội dung vào input chat rồi gửi
+    this.chatComponent.newMessage = prompt;
+    this.chatComponent.sendMessage();
+    
+    // Cập nhật activeStep dựa trên hành vi
+    if (prompt.includes('ví dụ') || prompt.includes('Bài tập') || prompt.includes('bài tập')) {
+      this.activeStep = 2;
+    } else {
+      this.activeStep = Math.max(this.activeStep, 1);
     }
   }
 
-  generateMindmap() {
-    const title = this.currentItem?.lesson_title || this.currentItem?.quiz_title || 'Bài học';
-    // Logic tạo code mermaid mindmap cơ bản
-    this.mindmapCode = `mindmap
-  root((${title}))
-    Kiến thức trọng tâm
-      Định nghĩa
-      Ứng dụng
-    Thành phần chính
-      Phần 1
-      Phần 2
-    Ghi nhớ
-      Lưu ý quan trọng
-`;
-  }
-
-  renderMermaid() {
-    if (typeof mermaid !== 'undefined') {
-      try {
-        mermaid.init(undefined, '.mermaid');
-      } catch (e) {
-        console.error('Mermaid init error', e);
-      }
-    }
-  }
+  // ── Context for AI Tutor ──
 
   get lessonContext(): string {
     if (!this.currentItem) return '';
-    const name = this.currentItem.lesson_title || this.currentItem.quiz_title || '';
-    const feedback = this.learningPath?.ai_feedback ? ` [Đánh giá từ Pre-test: ${this.learningPath.ai_feedback}]` : '';
+    const name = this.currentItem.lesson_title || 
+                 this.currentItem.quiz_title || 
+                 this.currentItem.chapter_name || 
+                 'Kiến thức bổ trợ';
     
-    return `Tôi đang học bài "${name}" trong lộ trình học môn ${this.learningPath?.subject_name}.${feedback} Hãy bắt đầu giảng giải cho tôi kiến thức này một cách cá nhân hóa.`;
+    const progress = this.currentItem.progress_records?.[0];
+    const mastery = progress?.mastery_level || 'UNKNOWN';
+    const errors = progress?.error_tags?.length ? ` (Lưu ý lỗi: ${progress.error_tags.join(', ')})` : '';
+    
+    let diagnosis = '';
+    if (mastery === 'RED') diagnosis = ` [CHẨN ĐOÁN: Bạn đang hổng kiến thức phần này nặng, hãy giảng giải cực kỳ chi tiết và chậm rãi cho tôi]`;
+    else if (mastery === 'YELLOW') diagnosis = ` [CHẨN ĐOÁN: Bạn đã biết sơ qua nhưng còn nhầm lẫn, hãy tập trung vào các ví dụ thực tế và mẹo làm bài]`;
+    
+    const feedback = this.learningPath?.ai_feedback ? ` [Đánh giá chung: ${this.learningPath.ai_feedback}]` : '';
+    
+    return `Tôi đang học bài "${name}" trong lộ trình học môn ${this.learningPath?.subject_name}.${diagnosis}${errors}${feedback} Hãy bắt đầu giảng giải cho tôi kiến thức này một cách cá nhân hóa theo phương pháp Socratic.`;
   }
+
+  // ── Navigation ──
 
   completeLesson() {
     if (this.isCompleting) return;
     this.isCompleting = true;
+    this.activeStep = 3; // Đánh dấu bước cuối
     this.learningPathService.completeItem(this.itemId).subscribe({
-      next: (res) => {
+      next: () => {
         this.isCompleting = false;
-        // Quay lại trang lộ trình
         this.router.navigate(['/learning-path', this.pathId]);
       },
       error: () => {
@@ -161,5 +169,16 @@ export class LessonView implements OnInit {
         alert('Lỗi khi đánh dấu hoàn thành bài học');
       }
     });
+  }
+
+  goToChapterTest() {
+    const chapterId = this.currentItem?.chapter_id;
+    const subjectId = this.learningPath?.subject;
+
+    if (chapterId && subjectId) {
+      this.router.navigate(['/chapter-test', subjectId, chapterId]);
+    } else if (subjectId) {
+      this.router.navigate(['/select-chapter', subjectId]);
+    }
   }
 }

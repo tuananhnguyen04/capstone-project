@@ -3,8 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { LearningPathService, PreTestQuestion } from '../core/services/learning-path.service';
+import { HttpClient } from '@angular/common/http';
 import { getBackendUrl } from '../core/utils/api-base.util';
 import { PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
@@ -18,27 +17,37 @@ import katex from 'katex';
   styleUrls: ['./chapter-test.css']
 })
 export class ChapterTest implements OnInit, OnDestroy {
+  // Route params
   subjectId!: number;
   chapterId!: number;
-  chapterTitle = '';
-  quizId!: number;
-  questions: PreTestQuestion[] = [];
 
+  // UI state
+  chapterTitle = '';
   isLoading = true;
   isSubmitting = false;
   showResultModal = false;
   testCompleted = false;
 
+  // Data
+  quizId!: number;
+  questions: any[] = [];
   answers: { [questionId: string]: number } = {};
+
+  // Results
   score: number = 0;
   correctCount: number = 0;
   totalCount: number = 0;
 
   private platformId = inject(PLATFORM_ID);
 
-  get answeredCount(): number { return Object.keys(this.answers).length; }
+  // Getters for Template
+  get answeredCount(): number {
+    return Object.keys(this.answers).length;
+  }
+
   get progressPercent(): number {
-    return this.questions.length > 0 ? (this.answeredCount / this.questions.length) * 100 : 0;
+    if (!this.questions || this.questions.length === 0) return 0;
+    return (this.answeredCount / this.questions.length) * 100;
   }
 
   constructor(
@@ -61,29 +70,25 @@ export class ChapterTest implements OnInit, OnDestroy {
 
   loadChapterTest() {
     this.isLoading = true;
-    const token = localStorage.getItem('access_token');
-    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
     const url = `${getBackendUrl(this.platformId)}/api/quiz/chapter-test/?chapter_id=${this.chapterId}`;
 
-    this.http.get<any>(url, { headers }).subscribe({
+    this.http.get<any>(url).subscribe({
       next: (res) => {
-        console.log('Chapter test data received:', res);
         this.chapterTitle = res.chapter_title || `Kiểm tra Chương`;
         this.questions = res.questions || [];
         this.quizId = res.chapter_id;
         this.isLoading = false;
       },
       error: (err) => {
-        console.error('Lỗi tải bài test theo chương:', err);
+        console.error('Lỗi tải bài test:', err);
         this.isLoading = false;
-        // Hiển thị thêm thông tin lỗi nếu có
-        const errMsg = err.error?.error || err.message || 'Lỗi không xác định';
-        alert(`Không tải được bài test: ${errMsg}`);
+        alert(`Không tải được bài test: ${err.error?.error || 'Lỗi kết nối'}`);
       }
     });
   }
 
   selectOption(questionId: number, answerId: number) {
+    if (this.testCompleted) return;
     this.answers[String(questionId)] = answerId;
   }
 
@@ -92,15 +97,13 @@ export class ChapterTest implements OnInit, OnDestroy {
   }
 
   canSubmit(): boolean {
-    return Object.keys(this.answers).length === this.questions.length;
+    return this.questions.length > 0 && this.answeredCount === this.questions.length;
   }
 
   submitTest() {
     if (!this.canSubmit()) return;
     this.isSubmitting = true;
 
-    const token = localStorage.getItem('access_token');
-    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
     const url = `${getBackendUrl(this.platformId)}/api/quiz/chapter-test/submit/`;
     
     const body = {
@@ -108,10 +111,9 @@ export class ChapterTest implements OnInit, OnDestroy {
       answers: this.answers
     };
 
-    this.http.post<any>(url, body, { headers }).subscribe({
+    this.http.post<any>(url, body).subscribe({
       next: (res) => {
-        console.log('Test result received:', res);
-        this.questions = res.questions; // Cập nhật danh sách câu hỏi CÓ đáp án đúng & giải thích
+        this.questions = res.questions; 
         this.score = res.score;
         this.correctCount = res.correct_count;
         this.totalCount = res.total_questions;
@@ -120,7 +122,7 @@ export class ChapterTest implements OnInit, OnDestroy {
         this.testCompleted = true;
       },
       error: (err) => {
-        console.error('Lỗi nộp bài test:', err);
+        console.error('Lỗi nộp bài:', err);
         this.isSubmitting = false;
         alert('Không thể nộp bài, vui lòng thử lại.');
       }
@@ -168,6 +170,24 @@ export class ChapterTest implements OnInit, OnDestroy {
 
   goToDashboard() {
     this.router.navigate(['/dashboard']);
+  }
+
+  goToLearningPath() {
+    // Dùng interceptor tự gắn token (auth_token), không set header thủ công
+    const url = `${getBackendUrl(this.platformId)}/api/users/learning-path/?subject_id=${this.subjectId}`;
+
+    this.http.get<any[]>(url).subscribe({
+      next: (paths) => {
+        if (paths && paths.length > 0) {
+          this.router.navigate(['/learning-path', paths[0].id]);
+        } else {
+          // Fallback khi học sinh chưa có lộ trình học cho môn này
+          alert('Bạn chưa có Lộ trình học cho môn này. Hệ thống sẽ chuyển đến bài Đánh giá đầu vào để tạo lộ trình!');
+          this.router.navigate(['/pre-test', this.subjectId]);
+        }
+      },
+      error: () => this.router.navigate(['/dashboard'])
+    });
   }
 
   renderMath(text: string): SafeHtml {

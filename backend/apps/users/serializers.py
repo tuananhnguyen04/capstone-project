@@ -1,151 +1,129 @@
 from rest_framework import serializers
-from django.contrib.auth import get_user_model
-from rest_framework.validators import UniqueValidator
-from .models import LearningPath, LearningPathItem, LearningProgress
-
-User = get_user_model()
+from .models import CustomUser, LearningPath, LearningPathItem
+from django.contrib.auth import authenticate
 
 class CustomUserSerializer(serializers.ModelSerializer):
     class Meta:
-        model = User
-        fields = ('id', 'username', 'email', 'role', 'rank', 'total_xp', 'grade_level', 'avatar_url', 'full_name')
+        model = CustomUser
+        fields = ['id', 'username', 'email', 'full_name', 'role', 'avatar_url', 'gems', 'total_xp', 'rank', 'grade_level']
 
 class RegisterSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(
-        required=True,
-        validators=[UniqueValidator(queryset=User.objects.all(), message="Email đã tồn tại.")]
-    )
-    password = serializers.CharField(write_only=True, required=True, min_length=6)
-    fullName = serializers.CharField(write_only=True, required=False)
-
+    password = serializers.CharField(write_only=True)
+    
     class Meta:
-        model = User
-        fields = ('username', 'password', 'email', 'fullName', 'first_name', 'last_name', 'role')
+        model = CustomUser
+        fields = ['username', 'email', 'password', 'full_name', 'grade_level']
         extra_kwargs = {
             'username': {'required': False},
-            'first_name': {'required': False},
-            'last_name': {'required': False}
+            'full_name': {'required': False},
         }
-
+    
     def create(self, validated_data):
-        email = validated_data['email']
-        username = validated_data.get('username')
-        full_name = validated_data.get('fullName', '')
-
-        first_name = ""
-        last_name = ""
-        if full_name:
-            parts = full_name.strip().split(' ', 1)
-            last_name = parts[0]
-            if len(parts) > 1:
-                first_name = parts[1]
-
-        if not username:
-            username = email.split('@')[0]
-
-        from rest_framework.exceptions import ValidationError
-        if User.objects.filter(username=username).exists():
-            raise ValidationError({"username": ["Tên đăng nhập này đã tồn tại, vui lòng chọn tên khác."]})
-
-        user = User.objects.create_user(
-            username=username,
-            email=email,
-            password=validated_data['password'],
-            role=validated_data.get('role', 'USER'),
-            full_name=full_name,
-            first_name=first_name,
-            last_name=last_name
-        )
+        # Tự sinh username từ email nếu để trống
+        if not validated_data.get('username'):
+            email = validated_data.get('email')
+            base_username = email.split('@')[0]
+            validated_data['username'] = base_username
+            
+        # Đảm bảo username duy nhất
+        base_user = validated_data['username']
+        counter = 1
+        while CustomUser.objects.filter(username=validated_data['username']).exists():
+            validated_data['username'] = f"{base_user}{counter}"
+            counter += 1
+            
+        user = CustomUser.objects.create_user(**validated_data)
         return user
 
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField(required=True)
-    password = serializers.CharField(required=True, write_only=True)
+    email = serializers.EmailField()
+    password = serializers.CharField()
 
-# ─── Learning Path Serializers ───────────────────────────────────────────────
+    def validate(self, data):
+        email = data.get('email')
+        password = data.get('password')
+
+        if email and password:
+            try:
+                # Tìm user trực tiếp bằng email
+                user = CustomUser.objects.get(email=email)
+                
+                # Kiểm tra mật khẩu thủ công (an toàn hơn cho CustomUser)
+                if not user.check_password(password):
+                    raise serializers.ValidationError("Mật khẩu không chính xác.")
+                
+                if not user.is_active:
+                    raise serializers.ValidationError("Tài khoản này đã bị khóa.")
+            except CustomUser.DoesNotExist:
+                raise serializers.ValidationError("Email không tồn tại.")
+        else:
+            raise serializers.ValidationError("Phải cung cấp cả email và mật khẩu.")
+
+        data['user'] = user
+        return data
 
 class LearningPathItemSerializer(serializers.ModelSerializer):
-    lesson_title = serializers.SerializerMethodField()
-    quiz_title = serializers.SerializerMethodField()
-    progress_status = serializers.SerializerMethodField()
-    progress_score = serializers.SerializerMethodField()
-
+    chapter_name = serializers.CharField(source='topic.chapter.title', read_only=True)
+    chapter_id = serializers.IntegerField(source='topic.chapter.id', read_only=True)
+    status = serializers.SerializerMethodField()
+    mastery_level = serializers.SerializerMethodField()
+    
     class Meta:
         model = LearningPathItem
-        fields = [
-            'id', 'item_type', 'order_num', 'is_unlocked',
-            'lesson', 'lesson_title',
-            'quiz', 'quiz_title',
-            'progress_status', 'progress_score',
-        ]
+        fields = ['id', 'item_type', 'lesson', 'topic', 'quiz', 'status', 'order_num', 'is_unlocked', 'chapter_name', 'chapter_id', 'mastery_level']
 
-    def get_lesson_title(self, obj):
-        return obj.lesson.title if obj.lesson else None
-
-    def get_quiz_title(self, obj):
-        return obj.quiz.title if obj.quiz else None
-
-    def get_progress_status(self, obj):
+    def get_status(self, obj):
         request = self.context.get('request')
-        if not request:
+        user = request.user if request else None
+        if not user or user.is_anonymous:
             return 'NOT_STARTED'
-        try:
-            user = request.user
-            if not user.is_authenticated: return 'NOT_STARTED'
-            progress = obj.progress_records.filter(user=user).first()
-            return progress.status if progress else 'NOT_STARTED'
-        except:
-            return 'NOT_STARTED'
+            
+        progress = obj.progress_records.filter(user=user).first()
+        return progress.status if progress else 'NOT_STARTED'
 
-    def get_progress_score(self, obj):
+    def get_mastery_level(self, obj):
         request = self.context.get('request')
-        if not request:
+        user = request.user if request else None
+        if not user or user.is_anonymous:
             return None
-        try:
-            user = request.user
-            if not user.is_authenticated: return None
-            progress = obj.progress_records.filter(user=user).first()
-            return float(progress.score) if (progress and progress.score is not None) else None
-        except:
-            return None
+            
+        progress = obj.progress_records.filter(user=user).first()
+        return progress.mastery_level if progress else None
 
 class LearningPathSerializer(serializers.ModelSerializer):
     items = LearningPathItemSerializer(many=True, read_only=True)
-    subject_name = serializers.SerializerMethodField()
-    completion_percentage = serializers.SerializerMethodField()
+    subject_name = serializers.CharField(source='subject.name', read_only=True)
+    total_items = serializers.SerializerMethodField()
+    completed_items = serializers.SerializerMethodField()
+    progress_percentage = serializers.SerializerMethodField()
 
     class Meta:
         model = LearningPath
         fields = [
-            'id', 'subject', 'subject_name',
-            'pre_test_score', 'strategy', 'ai_feedback', 'status',
-            'completion_percentage',
-            'created_at', 'updated_at',
-            'items',
+            'id', 'user', 'subject', 'subject_name', 'pre_test_score', 
+            'strategy', 'ai_feedback', 'status', 'created_at', 
+            'items', 'total_items', 'completed_items', 'progress_percentage'
         ]
 
-    def get_subject_name(self, obj):
-        return obj.subject.name if obj.subject else None
+    def get_total_items(self, obj):
+        return obj.items.count()
 
-    def get_completion_percentage(self, obj):
+    def get_completed_items(self, obj):
         request = self.context.get('request')
-        if not request: return 0
-        try:
-            user = request.user
-            if not user.is_authenticated: return 0
-            total = obj.items.count()
-            if total == 0: return 0
-            completed = LearningProgress.objects.filter(
-                user=user,
-                learning_path_item__learning_path=obj,
-                status='COMPLETED'
-            ).count()
-            return round((completed / total) * 100, 1)
-        except:
+        user = request.user if request else None
+        if not user or user.is_anonymous:
             return 0
+        # Đếm số lượng Progress COMPLETED của user này cho các item thuộc lộ trình này
+        from apps.users.models import LearningProgress
+        return LearningProgress.objects.filter(
+            user=user, 
+            learning_path_item__learning_path=obj,
+            status='COMPLETED'
+        ).count()
 
-class LearningProgressSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = LearningProgress
-        fields = ['id', 'learning_path_item', 'status', 'score', 'completed_at']
-        read_only_fields = ['completed_at']
+    def get_progress_percentage(self, obj):
+        total = self.get_total_items(obj)
+        if total == 0:
+            return 0
+        completed = self.get_completed_items(obj)
+        return round((completed / total) * 100, 1)

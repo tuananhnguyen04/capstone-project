@@ -22,14 +22,19 @@ export interface PreTestQuestion {
 
 export interface LearningPathItem {
   id: number;
-  item_type: 'LESSON' | 'QUIZ';
-  lesson: any; // Ideally Lesson type
+  item_type: 'LESSON' | 'QUIZ' | 'TOPIC';
+  lesson: any; 
   lesson_title?: string;
-  quiz: any;   // Ideally Quiz type
+  topic: any;
+  quiz: any;   
   quiz_title?: string;
+  chapter_name?: string;
+  chapter_id?: number;
   order_num: number;
   is_unlocked: boolean;
   status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+  mastery_level?: 'RED' | 'YELLOW' | 'GREEN';
+  progress_records?: any[];
 }
 
 export interface LearningPath {

@@ -132,19 +132,30 @@ export class PreTest implements OnInit, OnDestroy {
     });
   }
 
-  /** Chuyển sang Dashboard để xem lộ trình học tập mới */
+  /** Chuyển sang trang Lộ trình học tập chi tiết */
   startLearning() {
-    this.router.navigate(['/dashboard'], {
-      queryParams: {
-        newPathCreated: 'true',
-        subjectId: this.subjectId
-      }
-    });
+    if (this.submissionResult && this.submissionResult.learning_path_id) {
+      this.router.navigate(['/learning-path', this.submissionResult.learning_path_id]);
+    } else {
+      // Fallback: Tìm lộ trình gần nhất cho môn này
+      this.isLoading = true;
+      this.learningPathService.getLearningPaths(this.subjectId).subscribe({
+        next: (paths) => {
+          if (paths && paths.length > 0) {
+            this.router.navigate(['/learning-path', paths[0].id]);
+          } else {
+            this.router.navigate(['/dashboard']);
+          }
+        },
+        error: () => this.router.navigate(['/dashboard'])
+      });
+    }
   }
 
   closeModal() {
     if (this.gradingStatus === 'completed') {
-      this.router.navigate(['/dashboard']);
+      // Dẫn thẳng vào lộ trình học thay vì dashboard
+      this.startLearning();
     } else {
       this.showResultModal = false;
     }

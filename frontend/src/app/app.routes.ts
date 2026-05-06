@@ -29,6 +29,8 @@ export const routes: Routes = [
   { path: 'pre-test/:subjectId', loadComponent: () => import('./pre-test/pre-test').then(m => m.PreTest), canActivate: [authGuard] },
   { path: 'pre-test/result/:submissionId', loadComponent: () => import('./pre-test-result/pre-test-result').then(m => m.PreTestResult), canActivate: [authGuard] },
   { path: 'learning-path/:pathId', loadComponent: () => import('./learning-path/learning-path').then(m => m.LearningPathView), canActivate: [authGuard] },
+  { path: 'roadmap/:subjectId/:pathId', redirectTo: 'learning-path/:pathId', pathMatch: 'full' },
+  { path: 'roadmap/:pathId', redirectTo: 'learning-path/:pathId', pathMatch: 'full' },
   { path: 'learning-path/:pathId/lesson/:itemId', loadComponent: () => import('./lesson-view/lesson-view').then(m => m.LessonView), canActivate: [authGuard] },
   { path: 'learning-path/:pathId/quiz/:itemId', loadComponent: () => import('./post-test/post-test').then(m => m.PostTest), canActivate: [authGuard] },
 

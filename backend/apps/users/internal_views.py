@@ -47,7 +47,8 @@ def create_learning_path(request):
     strategy = data.get("strategy", "standard")
     ai_feedback = data.get("ai_feedback", "")
     wrong_chapters = data.get("wrong_chapters", [])
-    chapter_scores = data.get("chapter_scores", {})  # {"Tên chương": score_pct}
+    mastery_map = data.get("mastery_map", {})
+    error_tags = data.get("error_tags", [])
 
     if not user_id or not subject_id:
         return JsonResponse({"error": "user_id và subject_id là bắt buộc."}, status=400)
@@ -85,120 +86,70 @@ def create_learning_path(request):
             path.save()
             path.items.all().delete()
 
-        # ── Helpers: Fuzzy matching và tầng ưu tiên ──────────────────────────────
-        def fuzzy_match_score(chapter_db_title: str, ai_scores: dict) -> float:
-            """
-            Tìm điểm số gần đúng nhất cho một chương DB trong dict AI scores.
-            Trả về điểm nếu tìm thấy, hoặc 100.0 (giả định đã ổn) nếu không có.
-            """
-            ch_lower = chapter_db_title.strip().lower()
-
-            # 1. Khớp chính xác
-            for ai_ch, ch_score in ai_scores.items():
-                if ai_ch.strip().lower() == ch_lower:
-                    return ch_score
-
-            # 2. Khớp một chiều: tên DB chứa trong tên AI hoặc ngược lại
-            for ai_ch, ch_score in ai_scores.items():
-                ai_lower = ai_ch.strip().lower()
-                if ch_lower in ai_lower or ai_lower in ch_lower:
-                    return ch_score
-
-            # 3. Khớp từ khóa: ≥50% từ trong tên DB tìm thấy trong tên AI
-            db_words = set(ch_lower.split())
-            for ai_ch, ch_score in ai_scores.items():
-                ai_words = set(ai_ch.strip().lower().split())
-                if db_words and len(db_words & ai_words) / len(db_words) >= 0.5:
-                    return ch_score
-
-            # Không tìm thấy: coi như đạt (không thêm vào path)
-            return 100.0
-
-        # ── Xây dựng LearningPathItems theo chiến lược phân tầng ─────────────────
+        # ── Tầng xử lý logic Precision Learning ──────────────────────────────
         order = 0
         items_created = 0
         all_chapters = Chapter.objects.filter(subject=subject).order_by('order_num')
-        print(f"DEBUG: Found {all_chapters.count()} chapters for subject {subject.id}")
-        print(f"DEBUG: chapter_scores from AI = {chapter_scores}")
+
+        from apps.users.models import LearningProgress
 
         for chapter in all_chapters:
-            # Lấy điểm số của chương này từ AI (fuzzy match)
-            ch_score = fuzzy_match_score(chapter.title, chapter_scores)
+            # Lấy mức độ thông thạo từ AI (Fuzzy matching)
+            m_level = "GREEN" # Mặc định là đã nắm vững nếu không có trong map
+            ch_title_lower = chapter.title.lower()
+            for ai_ch, ai_level in mastery_map.items():
+                if ai_ch.lower() in ch_title_lower or ch_title_lower in ai_ch.lower():
+                    m_level = ai_level
+                    break
 
-            # ── Quyết định phân tầng dựa trên điểm chương + chiến lược ──
-            # Tầng 1 — Rất yếu (<50%): Học bài + Làm quiz
-            # Tầng 2 — Trung bình (50-79%): Chỉ làm quiz ôn tập
-            # Tầng 3 — Ổn (≥80%): Bỏ qua
-            if strategy == "foundation":
-                # Foundation: thêm TẤT CẢ chương, ưu tiên chương yếu lên đầu
-                should_add_lessons = True
-                should_add_quiz = True
-            elif strategy == "advanced":
-                # Advanced: Chỉ quiz cho chương yếu/trung bình
-                should_add_lessons = False
-                should_add_quiz = ch_score < 80
-            else:  # standard
-                if ch_score < 50:
-                    # Rất yếu → học bài + quiz
-                    should_add_lessons = True
-                    should_add_quiz = True
-                elif ch_score < 80:
-                    # Trung bình → chỉ quiz ôn tập
-                    should_add_lessons = False
-                    should_add_quiz = True
-                else:
-                    # Đã ổn → bỏ qua
-                    should_add_lessons = False
-                    should_add_quiz = False
+            # Tạo nội dung cho chương (không bỏ qua chương GREEN để học sinh thấy roadmap đầy đủ)
+            lessons = Lesson.objects.filter(chapter=chapter).order_by('order_num')
+            for lesson in lessons:
+                # Tạo Item: Nếu RED thì học cả bài (LESSON), nếu YELLOW thì chỉ học Topic cụ thể
+                item_type = 'LESSON' if (m_level == "RED") else 'TOPIC'
+                path_item = LearningPathItem.objects.create(
+                    learning_path=path,
+                    item_type=item_type,
+                    lesson=lesson if item_type == 'LESSON' else None,
+                    topic=lesson.topics.first() if item_type == 'TOPIC' else None,
+                    order_num=order,
+                    is_unlocked=(order == 0),
+                )
+                
+                # Tạo record Progress
+                LearningProgress.objects.create(
+                    user=user,
+                    learning_path_item=path_item,
+                    mastery_level=m_level,
+                    error_tags=error_tags if m_level == "RED" else []
+                )
+                order += 1
+                items_created += 1
 
-            print(f"DEBUG: Chapter '{chapter.title}' | ai_score={ch_score}% | lessons={should_add_lessons} | quiz={should_add_quiz}")
+            # Thêm quiz cho chương
+            post_quizzes = Quiz.objects.filter(subject=subject, quiz_type='POST_TEST')
+            post_quiz = None
+            for q in post_quizzes:
+                coverage = q.chapter_coverage
+                if isinstance(coverage, list) and chapter.title in coverage:
+                    post_quiz = q
+                    break
 
-            if should_add_lessons:
-                lessons = Lesson.objects.filter(chapter=chapter).order_by('order_num')
-                for lesson in lessons:
-                    # Tạo bước Bài học lớn (Tổng quan)
-                    LearningPathItem.objects.create(
-                        learning_path=path,
-                        item_type='LESSON',
-                        lesson=lesson,
-                        order_num=order,
-                        is_unlocked=(order == 0),
-                    )
-                    order += 1
-                    items_created += 1
-
-                    # MỚI: Tạo các bước cho từng Mục kiến thức nhỏ (Topic) bên trong
-                    topics = lesson.topics.all().order_by('order_num')
-                    for topic in topics:
-                        LearningPathItem.objects.create(
-                            learning_path=path,
-                            item_type='TOPIC',
-                            topic=topic,
-                            order_num=order,
-                            is_unlocked=False, # Sẽ mở khóa sau khi xong Lesson hoặc Topic trước
-                        )
-                        order += 1
-                        items_created += 1
-
-            if should_add_quiz:
-                post_quizzes = Quiz.objects.filter(subject=subject, quiz_type='POST_TEST')
-                post_quiz = None
-                for q in post_quizzes:
-                    coverage = q.chapter_coverage
-                    if isinstance(coverage, list) and chapter.title in coverage:
-                        post_quiz = q
-                        break
-
-                if post_quiz:
-                    LearningPathItem.objects.create(
-                        learning_path=path,
-                        item_type='QUIZ',
-                        quiz=post_quiz,
-                        order_num=order,
-                        is_unlocked=(order == 0),
-                    )
-                    order += 1
-                    items_created += 1
+            if post_quiz:
+                path_item = LearningPathItem.objects.create(
+                    learning_path=path,
+                    item_type='QUIZ',
+                    quiz=post_quiz,
+                    order_num=order,
+                    is_unlocked=False,
+                )
+                LearningProgress.objects.create(
+                    user=user,
+                    learning_path_item=path_item,
+                    mastery_level=m_level
+                )
+                order += 1
+                items_created += 1
 
         if items_created == 0:
             print(f"⚠️ [Internal] Không tìm thấy content để tạo items cho subject {subject_id}.")
