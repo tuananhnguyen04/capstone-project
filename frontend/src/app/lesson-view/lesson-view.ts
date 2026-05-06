@@ -140,17 +140,23 @@ export class LessonView implements OnInit {
                  this.currentItem.chapter_name || 
                  'Kiến thức bổ trợ';
     
-    const progress = this.currentItem.progress_records?.[0];
-    const mastery = progress?.mastery_level || 'UNKNOWN';
-    const errors = progress?.error_tags?.length ? ` (Lưu ý lỗi: ${progress.error_tags.join(', ')})` : '';
+    const mastery = this.currentItem.mastery_level || 'UNKNOWN';
     
     let diagnosis = '';
     if (mastery === 'RED') diagnosis = ` [CHẨN ĐOÁN: Bạn đang hổng kiến thức phần này nặng, hãy giảng giải cực kỳ chi tiết và chậm rãi cho tôi]`;
     else if (mastery === 'YELLOW') diagnosis = ` [CHẨN ĐOÁN: Bạn đã biết sơ qua nhưng còn nhầm lẫn, hãy tập trung vào các ví dụ thực tế và mẹo làm bài]`;
     
-    const feedback = this.learningPath?.ai_feedback ? ` [Đánh giá chung: ${this.learningPath.ai_feedback}]` : '';
+    const errorsList = (this.currentItem as any).error_tags || [];
+    let errors = '';
+    if (errorsList.length > 0) {
+      errors = `\n\n[LỖI SAI TỪ BÀI KIỂM TRA TRƯỚC ĐÓ]\nTrong bài đánh giá đầu vào, tôi đã làm sai các vấn đề sau thuộc phần này:\n`;
+      errorsList.forEach((err: string) => errors += `- ${err}\n`);
+      errors += `\nNHIỆM VỤ CỦA AI: Bạn PHẢI MỞ ĐẦU bằng việc nhắc lại những lỗi sai này, chỉ ra vì sao tôi sai, và tập trung dạy lại chính xác những phần kiến thức tôi bị hổng đó trước khi đi vào lý thuyết chung.`;
+    }
     
-    return `Tôi đang học bài "${name}" trong lộ trình học môn ${this.learningPath?.subject_name}.${diagnosis}${errors}${feedback} Hãy bắt đầu giảng giải cho tôi kiến thức này một cách cá nhân hóa theo phương pháp Socratic.`;
+    const feedback = this.learningPath?.ai_feedback ? ` [Đánh giá tổng quan: ${this.learningPath.ai_feedback}]` : '';
+    
+    return `Tôi đang học bài "${name}" trong lộ trình học môn ${this.learningPath?.subject_name}.${diagnosis}${feedback}${errors}\n\nHãy bắt đầu giảng giải cho tôi kiến thức này một cách cá nhân hóa theo phương pháp Socratic, bám sát NHIỆM VỤ CỦA AI ở trên.`;
   }
 
   // ── Navigation ──

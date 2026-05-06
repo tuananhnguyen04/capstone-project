@@ -66,6 +66,7 @@ echo 💾 Dang nap du lieu khoi tao (Mon hoc, Danh muc ^& Sach giao khoa)...
 %DOCKER_CMD% exec backend python scripts/init_data.py
 %DOCKER_CMD% exec backend python scripts/seed_subjects.py
 %DOCKER_CMD% exec backend python scripts/seed_curriculum_v2.py
+%DOCKER_CMD% exec backend python scripts/seed_chemistry_geography.py
 
 echo 🔄 Dang dong bo cau truc sach giao khoa (Chapters/Lessons)...
 %DOCKER_CMD% exec backend python manage.py sync_textbooks

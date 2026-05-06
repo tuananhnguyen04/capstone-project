@@ -368,3 +368,40 @@
   .chapters-grid { grid-template-columns: 1fr; gap: 14px; }
   .header-stats { display: none; }
 }
+
+/* ── TESTED STATE ── */
+.chapter-card.is-tested {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.05) 0%, var(--dark-3) 100%);
+}
+
+.chapter-card.is-tested:hover {
+  border-color: rgba(16, 185, 129, 0.6);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, var(--dark-4) 100%);
+}
+
+.tested-badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #34d399;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 10;
+}
+
+.chapter-cta.cta-tested .cta-text {
+  color: #34d399;
+}
+
+.chapter-cta.cta-tested .cta-arrow {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}

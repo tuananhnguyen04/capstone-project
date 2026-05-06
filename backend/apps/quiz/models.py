@@ -8,6 +8,7 @@ class Quiz(models.Model):
         ('PRE_TEST', 'Pre-Test (Đầu vào)'),
         ('POST_TEST', 'Post-Test (Vượt ải)'),
         ('PRACTICE', 'Practice (Luyện tập AI)'),
+        ('CHAPTER_TEST', 'Chapter Test (Đánh giá đầu vào theo Chương)'),
     ]
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='quizzes')
     related_document = models.ForeignKey(

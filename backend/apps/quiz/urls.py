@@ -2,7 +2,7 @@ from django.urls import path
 from .views import (
     QuizListView, QuizDetailView, QuizSubmissionView,
     PreTestView, PreTestSubmitView, PreTestResultView,
-    ChapterTestView, ChapterTestSubmitView, SeedingStatusView,
+    ChapterTestView, ChapterTestSubmitView, ChapterTestResultView, SeedingStatusView,
 )
 
 urlpatterns = [
@@ -11,9 +11,10 @@ urlpatterns = [
     path('<int:pk>/', QuizDetailView.as_view(), name='quiz-detail'),
     path('submit/', QuizSubmissionView.as_view(), name='quiz-submit'),
 
-    # Chapter-specific test
+    # Chapter-specific test (= Đánh giá đầu vào theo chương)
     path('chapter-test/', ChapterTestView.as_view(), name='chapter-test'),
     path('chapter-test/submit/', ChapterTestSubmitView.as_view(), name='chapter-test-submit'),
+    path('chapter-test/result/<int:submission_id>/', ChapterTestResultView.as_view(), name='chapter-test-result'),
     path('seeding-status/', SeedingStatusView.as_view(), name='seeding-status'),
 
     # Pre-test flow (New Diagnostic Features)

@@ -9,7 +9,7 @@ import { SubjectService, Subject, TeacherDocument } from '../core/services/subje
 import { QuizService, PracticeQuestion } from '../core/services/quiz.service';
 
 // ─ Kiểu trạng thái Quiz ─
-type QuizState = 'topic_select' | 'generating' | 'quiz_active' | 'result';
+type QuizState = 'subject_select' | 'topic_select' | 'generating' | 'quiz_active' | 'result';
 
 // ─ Câu hỏi đã được mở rộng với trạng thái học sinh ─
 interface AnsweredQuestion extends PracticeQuestion {
@@ -52,8 +52,10 @@ export class QuizPracticeComponent implements OnInit, OnDestroy {
   private subs = new Subscription();
 
   // ─ Dữ liệu ─
+  subjects: Subject[] = [];
   subject: Subject | null = null;
   subjectId: number = 0;
+  isSubjectListLoading: boolean = false;
 
   // ─ Curriculum Data ─
   chapters: Chapter[] = [];
@@ -119,9 +121,11 @@ export class QuizPracticeComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.subjectId = Number(this.route.snapshot.paramMap.get('subjectId') ?? 0);
 
+    // Chế độ chọn môn: khi không có subjectId hoặc subjectId=0
     if (!this.subjectId) {
-      this.errorMessage = 'Thiếu thông tin môn học. Hãy quay lại Dashboard.';
+      this.quizState = 'subject_select';
       this.isDataLoading = false;
+      this._loadSubjectList();
       return;
     }
 
@@ -155,8 +159,72 @@ export class QuizPracticeComponent implements OnInit, OnDestroy {
     this.subs.add(subChapters);
   }
 
+  private _loadSubjectList(): void {
+    this.isSubjectListLoading = true;
+    const sub = this.subjectService.getSubjects().subscribe({
+      next: (data) => {
+        this.subjects = data;
+        this.isSubjectListLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('[QuizPractice] Failed to load subjects:', err);
+        this.isSubjectListLoading = false;
+        this.cdr.detectChanges();
+      }
+    });
+    this.subs.add(sub);
+  }
+
+  onSelectSubject(sub: Subject): void {
+    this.subject = sub;
+    this.subjectId = sub.id;
+    this.isDataLoading = true;
+    this.quizState = 'topic_select';
+    this.cdr.detectChanges();
+
+    const subChapters = this.quizService.getChapters(sub.id).subscribe({
+      next: (data) => {
+        this.chapters = data;
+        this.isDataLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('[QuizPractice] Failed to load chapters:', err);
+        this.isDataLoading = false;
+        this.cdr.detectChanges();
+      }
+    });
+    this.subs.add(subChapters);
+  }
+
   ngOnDestroy(): void {
     this.subs.unsubscribe();
+  }
+
+  /** Trả về Font Awesome class đầy đủ cho icon môn học */
+  getSubjectIconClass(sub: Subject): string {
+    const icon = sub.icon_url || 'fa-graduation-cap';
+    // Nếu đã có prefix 'fas'/'fa' thì giữ nguyên, không thì thêm 'fas'
+    if (icon.startsWith('fas ') || icon.startsWith('fab ') || icon.startsWith('far ')) {
+      return icon;
+    }
+    return `fas ${icon}`;
+  }
+
+  /** Trả về màu tương ứng cho từng môn */
+  getSubjectColor(subjectName: string): string {
+    const colorMap: Record<string, string> = {
+      'Toán học':           '#ef4444',
+      'Vật lý':             '#3b82f6',
+      'Hóa học':            '#10b981',
+      'Sinh học':           '#06b6d4',
+      'Lịch sử':            '#f59e0b',
+      'Địa lý':             '#8b5cf6',
+      'Giáo dục công dân':  '#ec4899',
+      'Tin học':            '#6366f1',
+    };
+    return colorMap[subjectName] || '#6c63ff';
   }
 
   /** Chọn chương và tải danh sách bài học */

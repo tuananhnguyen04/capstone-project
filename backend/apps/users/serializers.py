@@ -68,9 +68,14 @@ class LearningPathItemSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     mastery_level = serializers.SerializerMethodField()
     
+    lesson_title = serializers.CharField(source='lesson.title', read_only=True, default='')
+    quiz_title = serializers.CharField(source='quiz.title', read_only=True, default='')
+    error_tags = serializers.SerializerMethodField()
+    topics_list = serializers.SerializerMethodField()
+    
     class Meta:
         model = LearningPathItem
-        fields = ['id', 'item_type', 'lesson', 'topic', 'quiz', 'status', 'order_num', 'is_unlocked', 'chapter_name', 'chapter_id', 'mastery_level']
+        fields = ['id', 'item_type', 'lesson_title', 'quiz_title', 'status', 'order_num', 'is_unlocked', 'chapter_name', 'chapter_id', 'mastery_level', 'error_tags', 'topics_list']
 
     def get_status(self, obj):
         request = self.context.get('request')
@@ -90,9 +95,25 @@ class LearningPathItemSerializer(serializers.ModelSerializer):
         progress = obj.progress_records.filter(user=user).first()
         return progress.mastery_level if progress else None
 
+    def get_error_tags(self, obj):
+        request = self.context.get('request')
+        user = request.user if request else None
+        if not user or user.is_anonymous:
+            return []
+            
+        progress = obj.progress_records.filter(user=user).first()
+        return progress.error_tags if progress else []
+
+    def get_topics_list(self, obj):
+        if obj.item_type == 'LESSON' and obj.lesson:
+            return [t.title for t in obj.lesson.topics.all()]
+        return []
+
 class LearningPathSerializer(serializers.ModelSerializer):
     items = LearningPathItemSerializer(many=True, read_only=True)
-    subject_name = serializers.CharField(source='subject.name', read_only=True)
+    subject_name = serializers.CharField(source='subject.name', read_only=True, default='')
+    grade_level = serializers.IntegerField(source='subject.grade_level', read_only=True, default=0)
+    chapter_title = serializers.CharField(source='chapter.title', read_only=True, default=None)
     total_items = serializers.SerializerMethodField()
     completed_items = serializers.SerializerMethodField()
     progress_percentage = serializers.SerializerMethodField()
@@ -100,8 +121,9 @@ class LearningPathSerializer(serializers.ModelSerializer):
     class Meta:
         model = LearningPath
         fields = [
-            'id', 'user', 'subject', 'subject_name', 'pre_test_score', 
-            'strategy', 'ai_feedback', 'status', 'created_at', 
+            'id', 'user', 'subject', 'subject_name', 'grade_level',
+            'chapter', 'chapter_title',
+            'pre_test_score', 'strategy', 'ai_feedback', 'status', 'created_at', 
             'items', 'total_items', 'completed_items', 'progress_percentage'
         ]
 

@@ -128,12 +128,12 @@
       </div>
 
       <!-- CTA Buttons -->
-      <div class="result-actions">
+      <div class="result-actions" style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px;">
+        <button class="action-btn action-roadmap" (click)="goToChatWithAI()" style="background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); color: white; border: none; box-shadow: 0 0 15px rgba(99,102,241,0.5); width: 100%; padding: 12px; font-weight: bold; border-radius: 8px;">
+          <i class="fas fa-route"></i> Về Lộ trình học (Dựa trên Kiểm tra Chương)
+        </button>
         <button class="action-btn action-retry" (click)="tryAgain()">
           <i class="fas fa-redo"></i> Làm lại
-        </button>
-        <button class="action-btn action-roadmap" (click)="goToLearningPath()">
-          <i class="fas fa-route"></i> Về Lộ trình học
         </button>
         <button class="action-btn action-chapter" (click)="goBack()">
           <i class="fas fa-list"></i> Chọn chương khác

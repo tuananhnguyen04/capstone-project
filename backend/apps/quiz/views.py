@@ -287,6 +287,7 @@ class PreTestResultView(APIView):
             "ai_feedback": path.ai_feedback,
             "questions": q_serializer.data,
             "user_answers": submission.answers_data,   # {str(question_id): answer_id}
+            "wrong_chapters": submission.wrong_chapters,
             "correct_count": submission.quiz.questions.count() - len(submission.wrong_chapters) # Ước tính hoặc tính chính xác hơn nếu cần
         })
 
@@ -389,41 +390,160 @@ class ChapterTestView(APIView):
 class ChapterTestSubmitView(APIView):
     """
     POST /api/quiz/chapter-test/submit/
-    Nop bai chapter test va nhan ket qua ngay lap tuc (kem dap an dung).
+    Nộp bài Chapter Test (= Đánh giá đầu vào theo chương).
+    Tính điểm → lưu QuizSubmission → kích hoạt AI → trả submission_id để Frontend polling.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        from apps.curriculum.models import Chapter
+
         chapter_id = request.data.get('chapter_id')
-        user_answers = request.data.get('answers') # {str(question_id): answer_id}
+        user_answers = request.data.get('answers')  # {str(question_id): answer_id}
 
         if not chapter_id or not user_answers:
-            return Response({"error": "Thieu thong tin nop bai."}, status=400)
+            return Response({"error": "Thiếu thông tin nộp bài."}, status=400)
 
-        # Lay lai danh sach cau hoi de kiem tra dap an
+        try:
+            chapter = Chapter.objects.select_related('subject').get(id=chapter_id)
+        except Chapter.DoesNotExist:
+            return Response({"error": "Chương không tồn tại."}, status=404)
+
+        # ── Lấy lại danh sách câu hỏi để tính điểm và luưu submission ────────────
         question_ids = [int(qid) for qid in user_answers.keys()]
         questions = Question.objects.filter(id__in=question_ids).prefetch_related('answers')
-        
+
         correct_count = 0
         total = questions.count()
-        
+        wrong_details = []
+        answers_data = {}
+
         for q in questions:
             chosen_id = user_answers.get(str(q.id))
+            answers_data[str(q.id)] = chosen_id
             correct_ans = q.answers.filter(is_correct=True).first()
             if correct_ans and chosen_id == correct_ans.id:
                 correct_count += 1
+            else:
+                user_ans_obj = q.answers.filter(id=chosen_id).first()
+                wrong_details.append({
+                    "question": q.question_text,
+                    "student_chose": user_ans_obj.answer_text if user_ans_obj else "Không chọn",
+                    "correct_answer": correct_ans.answer_text if correct_ans else "N/A",
+                    "topic": getattr(q.topic, 'title', getattr(q, 'chapter_title', chapter.title))
+                })
 
         score = round((correct_count / total) * 100, 2) if total > 0 else 0
-        
-        # Tra ve ket qua chi tiet kem giai thich
-        serializer = QuestionWithAnswerSerializer(questions, many=True)
-        
+
+        # ── Tìm hoặc tạo Quiz đại diện (chapter-test quiz) để gắn vào Submission ────────
+        # Dùng quiz_type='CHAPTER_TEST', mỗi chương 1 quiz virtual
+        quiz = Quiz.objects.filter(
+            subject=chapter.subject,
+            quiz_type='CHAPTER_TEST',
+            chapter_coverage__contains=chapter.title
+        ).first()
+
+        if not quiz:
+            # Tạo Quiz virtual nếu chưa có
+            quiz = Quiz.objects.create(
+                subject=chapter.subject,
+                quiz_type='CHAPTER_TEST',
+                title=f"Kiểm tra chương: {chapter.title}",
+                passing_score=60,
+                chapter_coverage=[chapter.title]
+            )
+
+        # ── Lưu QuizSubmission ──────────────────────────────────────────────────────
+        submission = QuizSubmission.objects.create(
+            user=request.user,
+            quiz=quiz,
+            score=score,
+            answers_data=answers_data,
+            wrong_chapters=[d["topic"] for d in wrong_details], # backward compat
+            passed=(score >= 60)
+        )
+
+        # ── Kích hoạt AI Evaluator (chapter-based) ───────────────────────────────
+        AIEvaluatorService.trigger_chapter_evaluation(
+            user_id=request.user.id,
+            subject_id=chapter.subject.id,
+            chapter_id=chapter.id,
+            chapter_title=chapter.title,
+            subject_name=chapter.subject.name,
+            grade_level=request.user.grade_level,
+            score=score,
+            wrong_details=wrong_details
+        )
+
         return Response({
+            "submission_id": submission.id,
             "score": score,
             "correct_count": correct_count,
             "total_questions": total,
-            "questions": serializer.data,
-            "user_answers": user_answers
+            "passed": score >= 60,
+            "message": "AI đang phân tích và tạo lộ trình học tập cho bạn..."
+        }, status=status.HTTP_201_CREATED)
+
+
+class ChapterTestResultView(APIView):
+    """
+    GET /api/quiz/chapter-test/result/<submission_id>/
+    Polling endpoint: Kiểm tra LearningPath (chapter-based) đã được tạo chưa.
+    Dùng chung component pre-test-result ở Frontend.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, submission_id):
+        from django.shortcuts import get_object_or_404
+        from apps.users.models import LearningPath
+        from apps.curriculum.models import Chapter
+
+        submission = get_object_or_404(QuizSubmission, id=submission_id, user=request.user)
+
+        # Lấy chapter từ chapter_coverage của quiz
+        chapter_coverage = submission.quiz.chapter_coverage or []
+        chapter_title = chapter_coverage[0] if chapter_coverage else None
+        chapter = None
+        if chapter_title:
+            chapter = Chapter.objects.filter(
+                subject=submission.quiz.subject,
+                title=chapter_title
+            ).first()
+
+        # Tìm LearningPath theo chapter
+        path = None
+        if chapter:
+            path = LearningPath.objects.filter(
+                user=request.user,
+                chapter=chapter
+            ).exclude(status='PENDING').first()
+
+        if not path:
+            return Response({
+                "score": float(submission.score),
+                "evaluator_status": "evaluating",
+                "learning_path_id": None
+            })
+
+        # Đã có LearningPath → trả kết quả đầy đủ
+        questions = Question.objects.filter(
+            id__in=submission.answers_data.keys()
+        ).prefetch_related('answers')
+        q_serializer = QuestionWithAnswerSerializer(questions, many=True)
+
+        return Response({
+            "score": float(submission.score),
+            "evaluator_status": "completed",
+            "learning_path_id": path.id,
+            "subject_id": submission.quiz.subject_id,
+            "subject_name": submission.quiz.subject.name,
+            "chapter_id": chapter.id if chapter else None,
+            "chapter_title": chapter.title if chapter else None,
+            "ai_feedback": path.ai_feedback,
+            "questions": q_serializer.data,
+            "user_answers": submission.answers_data,
+            "wrong_chapters": submission.wrong_chapters,
+            "correct_count": int(submission.score * questions.count() / 100)
         })
 
 class SeedingStatusView(APIView):

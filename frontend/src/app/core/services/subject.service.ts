@@ -28,6 +28,8 @@ export interface Chapter {
   description?: string;
   order_num: number;
   subject: number;
+  has_learning_path?: boolean;
+  learning_path_id?: number;
 }
 
 @Injectable({

@@ -133,7 +133,7 @@ class LearningPathListView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request):
         subject_id = request.query_params.get('subject_id')
-        qs = LearningPath.objects.filter(user=request.user).prefetch_related('items__lesson', 'items__quiz')
+        qs = LearningPath.objects.filter(user=request.user).exclude(status='PENDING').prefetch_related('items__lesson', 'items__quiz')
         if subject_id:
             qs = qs.filter(subject_id=subject_id)
         serializer = LearningPathSerializer(qs, many=True, context={'request': request})

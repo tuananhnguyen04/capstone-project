@@ -35,12 +35,15 @@ export interface LearningPathItem {
   status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
   mastery_level?: 'RED' | 'YELLOW' | 'GREEN';
   progress_records?: any[];
+  error_tags?: string[];
+  topics_list?: string[];
 }
 
 export interface LearningPath {
   id: number;
   subject: any;
   subject_name: string;
+  grade_level: number;
   pre_test_score: number;
   strategy: 'foundation' | 'standard' | 'advanced';
   ai_feedback: string;
@@ -77,7 +80,12 @@ export class LearningPathService {
     return this.http.post<{submission_id: number, score: number, message: string}>(`${this.quizApiUrl}/pre-test/submit/`, submission);
   }
 
-  // Poll kết quả Pre-Test
+  // Poll kết quả Chapter Test (luồng chính, thay thế pre-test)
+  getChapterTestResult(submissionId: number): Observable<any> {
+    return this.http.get<any>(`${this.quizApiUrl}/chapter-test/result/${submissionId}/`);
+  }
+
+  // Poll kết quả Pre-Test (LEGACY - giữ lại để backward compat)
   getPreTestResult(submissionId: number): Observable<any> {
     return this.http.get<any>(`${this.quizApiUrl}/pre-test/result/${submissionId}/`);
   }

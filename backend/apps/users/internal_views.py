@@ -172,6 +172,120 @@ def create_learning_path(request):
 
 
 @csrf_exempt
+@require_POST
+def create_chapter_learning_path(request):
+    """
+    POST /api/internal/create-chapter-learning-path/
+    Nhận data từ AI Evaluator (chapter-based) → tạo LearningPath + Items cho chương.
+    """
+    if not _check_internal_key(request):
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+    user_id = data.get("user_id")
+    subject_id = data.get("subject_id")
+    chapter_id = data.get("chapter_id")
+    score = data.get("score", 0)
+    strategy = data.get("strategy", "standard")
+    ai_feedback = data.get("ai_feedback", "")
+    mastery_map = data.get("mastery_map", {})
+
+    if not user_id or not chapter_id:
+        return JsonResponse({"error": "user_id và chapter_id là bắt buộc."}, status=400)
+
+    from apps.users.models import LearningPath, LearningPathItem, LearningProgress, CustomUser
+    from apps.subjects.models import Subject
+    from apps.curriculum.models import Chapter, Lesson
+
+    try:
+        user = CustomUser.objects.get(id=user_id)
+        chapter = Chapter.objects.select_related('subject').get(id=chapter_id)
+    except (CustomUser.DoesNotExist, Chapter.DoesNotExist) as e:
+        return JsonResponse({"error": str(e)}, status=404)
+
+    import traceback
+    try:
+        # Tạo hoặc cập nhật LearningPath per CHAPTER
+        path, created = LearningPath.objects.get_or_create(
+            user=user,
+            chapter=chapter,
+            defaults={
+                "subject": chapter.subject,
+                "pre_test_score": score,
+                "strategy": strategy,
+                "ai_feedback": ai_feedback,
+                "status": "ACTIVE",
+            }
+        )
+
+        if not created:
+            path.pre_test_score = score
+            path.strategy = strategy
+            path.ai_feedback = ai_feedback
+            path.status = "ACTIVE"
+            path.save()
+            path.items.all().delete()
+            LearningProgress.objects.filter(
+                learning_path_item__learning_path=path,
+                user=user
+            ).delete()
+
+        # Tạo items từ các bài học trong chương
+        order = 0
+        items_created = 0
+        lessons = Lesson.objects.filter(chapter=chapter).order_by('order_num')
+
+        for lesson in lessons:
+            # Fuzzy match mastery_map
+            m_level = "GREEN"
+            specific_errors = []
+            lesson_title_lower = lesson.title.lower()
+            for ai_key, ai_val in mastery_map.items():
+                if ai_key.lower() in lesson_title_lower or lesson_title_lower in ai_key.lower():
+                    if isinstance(ai_val, dict):
+                        m_level = ai_val.get("level", "GREEN")
+                        specific_errors = ai_val.get("specific_errors", [])
+                    else:
+                        m_level = str(ai_val)
+                    break
+
+            item_type = 'LESSON'
+            path_item = LearningPathItem.objects.create(
+                learning_path=path,
+                item_type=item_type,
+                lesson=lesson,
+                topic=None,
+                order_num=order,
+                is_unlocked=(order == 0),
+            )
+            LearningProgress.objects.create(
+                user=user,
+                learning_path_item=path_item,
+                mastery_level=m_level,
+                error_tags=specific_errors if m_level in ['RED', 'YELLOW'] else []
+            )
+            order += 1
+            items_created += 1
+
+        print(f"[Internal] Chapter LearningPath #{path.id} created {items_created} items (chapter={chapter_id}, user={user_id})")
+
+        return JsonResponse({
+            "status": "ok",
+            "learning_path_id": path.id,
+            "items_created": items_created,
+        })
+
+    except Exception as e:
+        print(f"!!! [Internal Error - Chapter Path] {str(e)}")
+        traceback.print_exc()
+        return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+
+@csrf_exempt
 def get_learning_path_progress(request):
     """
     GET /api/internal/learning-path/progress/?user_id=1&subject_id=2

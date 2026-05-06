@@ -78,4 +78,11 @@ export class LearningPathView implements OnInit {
   startItem(item: LearningPathItem) {
     this.openItem(item);
   }
+
+  goToQuizPractice() {
+    if (this.learningPath?.subject) {
+      // 0 là docId mặc định (kiểm tra tổng hợp)
+      this.router.navigate(['/quiz-practice', this.learningPath.subject, 0]);
+    }
+  }
 }

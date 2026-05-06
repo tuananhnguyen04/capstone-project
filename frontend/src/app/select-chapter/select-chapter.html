@@ -64,8 +64,9 @@
       <div *ngFor="let chapter of chapters; let i = index"
            class="chapter-card"
            [class.is-selected]="selectedChapterId === chapter.id"
+           [class.is-tested]="chapter.has_learning_path"
            [style.--delay]="(i * 60) + 'ms'"
-           (click)="onSelectChapter(chapter.id)">
+           (click)="onSelectChapter(chapter)">
 
         <!-- Card glow effect -->
         <div class="card-glow"></div>
@@ -99,11 +100,22 @@
         </div>
 
         <!-- CTA -->
-        <div class="chapter-cta">
+        <div class="chapter-cta" *ngIf="!chapter.has_learning_path">
           <span class="cta-text">Bắt đầu kiểm tra</span>
           <div class="cta-arrow">
             <i class="fas fa-arrow-right"></i>
           </div>
+        </div>
+        <div class="chapter-cta cta-tested" *ngIf="chapter.has_learning_path">
+          <span class="cta-text" style="color: #34d399;">Tiếp tục lộ trình</span>
+          <div class="cta-arrow" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">
+            <i class="fas fa-rocket"></i>
+          </div>
+        </div>
+
+        <!-- Tested Badge (Absolute top right) -->
+        <div class="tested-badge" *ngIf="chapter.has_learning_path">
+          <i class="fas fa-check-circle"></i> Đang học
         </div>
 
         <!-- Accent bar -->

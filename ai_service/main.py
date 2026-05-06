@@ -8,7 +8,7 @@ import asyncio
 import httpx
 from pathlib import Path
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import AsyncIterator, List, Dict, Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse, JSONResponse
@@ -91,10 +91,23 @@ async def chat_endpoint(request: ChatRequest):
             # Lấy đồ thị agent (Multi-Agent StateGraph)
             agent_graph = AgentFactory.get_agent(request.subject_name)
             
-            # Cấu hình bộ nhớ phiên học (Thread ID)
-            # Điều này giúp AI nhớ hội thoại mà không cần gửi lại toàn bộ history
-            thread_id = request.thread_id or f"user_subject_{request.subject_id or 'default'}"
+            # Cấu hình bộ nhớ phiên học
+            # Tạo UUID ngẫu nhiên để tránh lỗi ghi đè/nhân bản lịch sử của MemorySaver in-memory
+            import uuid
+            thread_id = str(uuid.uuid4())
             config = {"configurable": {"thread_id": thread_id}}
+
+            from langchain_core.messages import HumanMessage, AIMessage
+            
+            # Khôi phục toàn bộ lịch sử từ frontend truyền lên (không phụ thuộc vào RAM)
+            messages_list = []
+            for msg in request.chat_history:
+                role = msg.get('role', 'human')
+                content = msg.get('content', '')
+                if role in ['human', 'user']:
+                    messages_list.append(HumanMessage(content=content))
+                else:
+                    messages_list.append(AIMessage(content=content))
 
             # Chuẩn bị tin nhắn hiện tại
             if request.image_data:
@@ -102,14 +115,14 @@ async def chat_endpoint(request: ChatRequest):
                     {"type": "text", "text": request.message},
                     {"type": "image_url", "image_url": {"url": request.image_data}}
                 ]
-                current_message = HumanMessage(content=user_content)
+                messages_list.append(HumanMessage(content=user_content))
             else:
-                current_message = HumanMessage(content=request.message)
+                messages_list.append(HumanMessage(content=request.message))
 
             # Thực thi đồ thị dưới dạng stream
             async for event in agent_graph.astream_events(
                 {
-                    "messages": [current_message], 
+                    "messages": messages_list, 
                     "subject_name": request.subject_name,
                     "grade_level": request.grade_level,  # TRUYỀN THÊM THÔNG TIN LỚP
                     "ai_preferences": request.ai_preferences
@@ -402,6 +415,101 @@ async def evaluate_pretest(request: PreTestEvaluateRequest):
     except Exception as e:
         print(f"❌ [PreTest Eval Error]: {e}")
         return {"status": "error", "message": str(e)}
+
+# ─────────────────────────────────────────────────
+# Endpoint 5: Evaluate Chapter Test (MAIN FLOW)
+# ─────────────────────────────────────────────────
+
+class ChapterTestEvaluateRequest(BaseModel):
+    user_id: int
+    subject_id: int
+    chapter_id: int
+    chapter_title: str
+    subject_name: str
+    grade_level: int
+    score: float
+    wrong_details: List[dict] = []
+
+@app.post("/api/v1/evaluate-chapter-test")
+async def evaluate_chapter_test(request: ChapterTestEvaluateRequest):
+    """
+    Đây là endpoint CHÍNH thay thế evaluate-pretest.
+    Phân tích kết quả Chapter Test → tạo LearningPath theo chương.
+    """
+    llm = AgentFactory.get_llm()
+
+    wrong_text = ""
+    if request.wrong_details:
+        wrong_text = "\nCHI TIẾT CÁC CÂU LÀM SAI CỦA HỌC SINH:\n"
+        for detail in request.wrong_details:
+            wrong_text += f"- Câu hỏi: {detail.get('question')}\n"
+            wrong_text += f"  Phần kiến thức: {detail.get('topic')}\n"
+            wrong_text += f"  Học sinh chọn: {detail.get('student_chose')} (Sai)\n"
+            wrong_text += f"  Đáp án Đúng: {detail.get('correct_answer')}\n\n"
+
+    prompt_text = (
+        f"BẠN LÀ CHUYÊN GIA GIÁO DỤC CÁ NHÂN HÓA.\n"
+        f"Học sinh (Lớp {request.grade_level}) vừa hoàn thành bài Đánh giá đầu vào Chương '{request.chapter_title}' môn {request.subject_name}.\n"
+        f"TỔNG ĐIỂM: {request.score}%\n"
+        f"{wrong_text}\n"
+        f"Dựa trên dữ liệu chi tiết ở trên, hãy thực hiện:\n"
+        f"1. Phân loại Mastery (Đỏ/Vàng/Xanh) cho từng phần kiến thức (dựa trên topic của các câu sai và đúng):\n"
+        f"   - RED (Đỏ - <50%): Hổng kiến thức nặng, học sinh chọn các đáp án cho thấy sự sai lầm cơ bản. Cần học lại.\n"
+        f"   - YELLOW (Vàng - 50-84%): Nắm được cơ bản nhưng còn nhầm lẫn (có thể tính toán sai, hoặc hiểu chưa sâu).\n"
+        f"   - GREEN (Xanh - >=85%): Đã làm chủ.\n"
+        f"2. Cho mỗi phần kiến thức (đặc biệt là RED và YELLOW), chỉ ra ĐÚNG LỖI SAI (specific_errors) dựa trên câu hỏi và đáp án học sinh đã chọn sai.\n"
+        f"3. Đề xuất Strategy: 'foundation', 'standard', hoặc 'advanced'.\n\n"
+        f"TRẢ VỀ JSON DUY NHẤT:\n"
+        f"{{\n"
+        f"  \"strategy\": \"...\",\n"
+        f"  \"feedback\": \"... (viết ngắn gọn, khích lệ)\",\n"
+        f"  \"mastery_map\": {{\n"
+        f"      \"Tên phần kiến thức 1\": {{\n"
+        f"          \"level\": \"RED\",\n"
+        f"          \"specific_errors\": [\"Nhầm lẫn công thức A với B\", \"Hiểu sai bản chất hiện tượng C\"]\n"
+        f"      }},\n"
+        f"      \"Tên phần kiến thức 2\": {{\n"
+        f"          \"level\": \"GREEN\",\n"
+        f"          \"specific_errors\": []\n"
+        f"      }}\n"
+        f"  }}\n"
+        f"}}"
+    )
+
+    try:
+        resp = await asyncio.to_thread(llm.invoke, prompt_text)
+        content = resp.content
+        import re
+        json_match = re.search(r'\{.*\}', content, re.DOTALL)
+        data = json.loads(json_match.group()) if json_match else {"strategy": "standard", "feedback": "Đã ghi nhận kết quả."}
+
+        # Gửi về Backend để tạo LearningPath chapter-based
+        backend_url = os.environ.get("DJANGO_BACKEND_URL", "http://backend:8000")
+        internal_key = os.environ.get("INTERNAL_API_KEY", "internal-service-key-2024")
+
+        async with httpx.AsyncClient() as client:
+            backend_resp = await client.post(
+                f"{backend_url}/api/internal/create-chapter-learning-path/",
+                json={
+                    "user_id": request.user_id,
+                    "subject_id": request.subject_id,
+                    "chapter_id": request.chapter_id,
+                    "score": request.score,
+                    "strategy": data.get("strategy", "standard"),
+                    "ai_feedback": data.get("feedback", ""),
+                    "mastery_map": data.get("mastery_map", {})
+                },
+                headers={"X-Internal-Key": internal_key},
+                timeout=30.0
+            )
+            if backend_resp.status_code == 200:
+                data['learning_path_id'] = backend_resp.json().get('learning_path_id')
+
+        return {"status": "ok", "analysis": data, "learning_path_id": data.get('learning_path_id')}
+    except Exception as e:
+        print(f"❌ [Chapter Eval Error]: {e}")
+        return {"status": "error", "message": str(e)}
+
 
 class ExtractTocRequest(BaseModel):
     pdf_path: str = Field(..., description="Đường dẫn file PDF trong container")

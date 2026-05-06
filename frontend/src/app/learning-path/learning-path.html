@@ -27,7 +27,7 @@
           <div class="meta-icon"><i class="fas fa-graduation-cap"></i></div>
           <div class="meta-text">
             <span>Trình độ</span>
-            <strong>THPT (Lớp {{ learningPath.subject?.grade_level }})</strong>
+            <strong>THPT (Lớp {{ learningPath.grade_level }})</strong>
           </div>
         </div>
       </div>
@@ -73,6 +73,20 @@
       <div class="progress-bar-fill" [style.width]="learningPath.progress_percentage + '%'"></div>
     </div>
   </section>
+
+  <!-- ══════ COMPLETION BANNER ══════ -->
+  <div *ngIf="learningPath.progress_percentage === 100" class="completion-banner animate-entrance" style="--delay: 250ms">
+    <div class="banner-icon">
+      <i class="fas fa-trophy text-yellow-400 text-3xl"></i>
+    </div>
+    <div class="banner-content">
+      <h3 class="text-xl font-bold text-white mb-2">Tuyệt vời! Bạn đã hoàn thành toàn bộ lộ trình học!</h3>
+      <p class="text-gray-300 mb-4">Mọi lỗ hổng kiến thức đã được lấp đầy. Giờ là lúc kiểm chứng lại năng lực của bạn.</p>
+      <button class="btn-primary" (click)="goToQuizPractice()" style="padding: 10px 20px; font-size: 1rem;">
+        <i class="fas fa-play-circle mr-2"></i> Làm bài kiểm tra tổng hợp
+      </button>
+    </div>
+  </div>
 
   <!-- ══════ THE ROADMAP (TIMELINE) ══════ -->
   <section class="roadmap-section">
@@ -120,11 +134,30 @@
             </div>
             
             <h3 class="node-title">
-              {{ item.item_type === 'LESSON' ? (item.lesson?.title || 'Ôn tập kiến thức') : (item.quiz?.title || 'Kiểm tra năng lực') }}
+              {{ item.item_type === 'LESSON' ? (item.lesson_title || 'Bài học') : (item.quiz_title || 'Kiểm tra năng lực') }}
             </h3>
-            <p class="node-desc">
+            
+            <p class="node-desc" style="margin-bottom: 4px;">
               Chương: <strong>{{ item.chapter_name || 'Kiến thức trọng tâm' }}</strong>
             </p>
+
+            <p class="node-desc" *ngIf="item.error_tags && item.error_tags.length > 0" style="color: #cbd5e1; font-size: 0.85rem; line-height: 1.4; margin-top: 6px;">
+              <i class="fas fa-bullseye text-indigo-400 mr-1"></i> <strong>Trọng tâm AI giảng dạy:</strong> Khắc phục trực tiếp các lỗi sai và củng cố kiến thức:
+            </p>
+            <p class="node-desc" *ngIf="!item.error_tags || item.error_tags.length === 0" style="color: #cbd5e1; font-size: 0.85rem; line-height: 1.4; margin-top: 6px;">
+              <i class="fas fa-bullseye text-indigo-400 mr-1"></i> <strong>Trọng tâm AI giảng dạy:</strong> Ôn tập toàn diện kiến thức nền tảng:
+            </p>
+
+            <!-- Show Topics List -->
+            <ul class="node-topics" *ngIf="item.topics_list && item.topics_list.length > 0" style="margin: 8px 0 0 20px; padding: 0; list-style-type: disc; color: #94a3b8; font-size: 0.85rem; line-height: 1.5;">
+              <li *ngFor="let topic of item.topics_list">{{ topic }}</li>
+            </ul>
+
+            <div *ngIf="item.error_tags && item.error_tags.length > 0" class="error-tags-container" style="margin-top: 10px; display: flex; flex-direction: column; gap: 4px;">
+              <span *ngFor="let tag of item.error_tags" class="error-tag" style="font-size: 0.8rem; color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 4px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px;">
+                <i class="fas fa-times-circle"></i> Lỗi: {{ tag }}
+              </span>
+            </div>
           </div>
 
           <div class="node-action">

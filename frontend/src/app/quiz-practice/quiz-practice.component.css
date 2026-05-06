@@ -349,6 +349,15 @@
   flex-shrink: 0;
 }
 
+.subject-icon {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
 .check-icon {
   margin-left: auto;
   color: #a855f7;

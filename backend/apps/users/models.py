@@ -44,7 +44,7 @@ class CustomUser(AbstractUser):
         return f"{self.username} - {self.role}"
 
 class LearningPath(models.Model):
-    """Lộ trình học tập cá nhân hóa — 1 user có nhiều path (mỗi môn 1 path)."""
+    """Lộ trình học tập cá nhân hóa — 1 user có 1 path per chương (chapter-test là luồng chính)."""
     STATUS_CHOICES = [
         ('ACTIVE', 'Đang học'),
         ('COMPLETED', 'Đã hoàn thành'),
@@ -56,9 +56,13 @@ class LearningPath(models.Model):
     subject = models.ForeignKey(
         'subjects.Subject', on_delete=models.CASCADE, related_name='learning_paths', null=True, blank=True
     )
+    # Chapter-based path: 1 lộ trình riêng cho mỗi chương
+    chapter = models.ForeignKey(
+        'curriculum.Chapter', on_delete=models.CASCADE, related_name='learning_paths', null=True, blank=True
+    )
     pre_test_score = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True,
-        help_text="Điểm pre-test (%) dùng để tạo lộ trình"
+        help_text="Điểm đánh giá đầu vào (%)"
     )
     strategy = models.CharField(
         max_length=20,
@@ -75,10 +79,13 @@ class LearningPath(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ('user', 'subject')
+        # Mỗi user chỉ có 1 lộ trình per chương (chapter-based)
+        # subject + chapter có thể null để backward-compatible
         ordering = ['-created_at']
 
     def __str__(self):
+        if self.chapter:
+            return f"{self.user.username} - Chương: {self.chapter.title} ({self.status})"
         return f"{self.user.username} - {self.subject.name if self.subject else 'N/A'} ({self.status})"
 
 class LearningPathItem(models.Model):

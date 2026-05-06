@@ -49,8 +49,11 @@ export class ProfileComponent implements OnInit {
   }
 
   onQuizSelect(subject?: any): void {
-    const id = subject?.id || (this.subjects.length > 0 ? this.subjects[0].id : 1);
-    this.router.navigate(['/quiz', id]);
+    if (subject?.id) {
+      this.router.navigate(['/quiz-practice', subject.id, 0]);
+    } else {
+      this.router.navigate(['/quiz-practice']);
+    }
   }
 
   getIcon(subjectName: string): string {

@@ -52,11 +52,16 @@ export class SelectChapter implements OnInit {
     return this.chapterIcons[index % this.chapterIcons.length];
   }
 
-  onSelectChapter(chapterId: number) {
-    this.selectedChapterId = chapterId;
-    // Chuyển đến trang làm Test theo Chương
+  onSelectChapter(chapter: Chapter) {
+    this.selectedChapterId = chapter.id;
     setTimeout(() => {
-      this.router.navigate(['/chapter-test', this.subjectId, chapterId]);
+      if (chapter.has_learning_path && chapter.learning_path_id) {
+        // Đã test -> Chuyển thẳng đến lộ trình
+        this.router.navigate(['/learning-path', chapter.learning_path_id]);
+      } else {
+        // Chưa test -> Chuyển đến trang làm bài test
+        this.router.navigate(['/chapter-test', this.subjectId, chapter.id]);
+      }
     }, 300);
   }
 

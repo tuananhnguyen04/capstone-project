@@ -16,18 +16,19 @@ export const routes: Routes = [
   { path: 'profile', loadComponent: () => import('./profile/profile.component').then(m => m.ProfileComponent), canActivate: [authGuard] },
   { path: 'chat/:id', loadComponent: () => import('./chat/chat.component').then(m => m.ChatComponent), canActivate: [authGuard] },
   { path: 'explore', loadComponent: () => import('./explore/explore.component').then(m => m.ExploreComponent), canActivate: [authGuard] },
+  { path: 'quiz-practice', loadComponent: () => import('./quiz-practice/quiz-practice.component').then(m => m.QuizPracticeComponent), canActivate: [authGuard] },
   { path: 'quiz-practice/:subjectId/:docId', loadComponent: () => import('./quiz-practice/quiz-practice.component').then(m => m.QuizPracticeComponent), canActivate: [authGuard] },
   
   // Arena & PvP
   { path: 'arena', loadComponent: () => import('./arena/arena.component').then(m => m.ArenaComponent), canActivate: [authGuard] },
   { path: 'pvp', loadChildren: () => import('./pvp/pvp.routes').then(m => m.PVP_ROUTES), canActivate: [authGuard] },
   
-  // Diagnostic Test & Learning Path
+  // Diagnostic Test (Chapter-based) & Learning Path
   { path: 'select-subject', loadComponent: () => import('./select-subject/select-subject').then(m => m.SelectSubject), canActivate: [authGuard] },
   { path: 'select-chapter/:subjectId', loadComponent: () => import('./select-chapter/select-chapter').then(m => m.SelectChapter), canActivate: [authGuard] },
   { path: 'chapter-test/:subjectId/:chapterId', loadComponent: () => import('./chapter-test/chapter-test').then(m => m.ChapterTest), canActivate: [authGuard] },
-  { path: 'pre-test/:subjectId', loadComponent: () => import('./pre-test/pre-test').then(m => m.PreTest), canActivate: [authGuard] },
-  { path: 'pre-test/result/:submissionId', loadComponent: () => import('./pre-test-result/pre-test-result').then(m => m.PreTestResult), canActivate: [authGuard] },
+  // pre-test-result được tái sử dụng làm trang polling chờ AI sau khi nộp chapter-test
+  { path: 'pre-test-result/:submissionId', loadComponent: () => import('./pre-test-result/pre-test-result').then(m => m.PreTestResult), canActivate: [authGuard] },
   { path: 'learning-path/:pathId', loadComponent: () => import('./learning-path/learning-path').then(m => m.LearningPathView), canActivate: [authGuard] },
   { path: 'roadmap/:subjectId/:pathId', redirectTo: 'learning-path/:pathId', pathMatch: 'full' },
   { path: 'roadmap/:pathId', redirectTo: 'learning-path/:pathId', pathMatch: 'full' },
