@@ -18,19 +18,39 @@
 
         <!-- Completed State -->
         <ng-container *ngIf="resultStatus === 'completed'">
-            <div class="success-icon">
-                <i class="fa-solid fa-check"></i>
+            <div class="success-icon" [class.mastered]="isMastered">
+                <i class="fa-solid" [class.fa-trophy]="isMastered" [class.fa-check]="!isMastered"></i>
             </div>
-            <h2 class="title text-white">Hoàn tất phân tích!</h2>
+            <h2 class="title text-white" *ngIf="!isMastered">Hoàn tất phân tích!</h2>
+            <h2 class="title text-gradient" *ngIf="isMastered">TUYỆT VỜI! BẠN ĐÃ THÔNG THẠO</h2>
             <div class="score-display">
                 {{score}}<span class="score-percent">%</span>
             </div>
+
+            <!-- BLOOM ANALYSIS CHART -->
+            <div class="bloom-chart-container" *ngIf="bloomAnalysis">
+                <h4 class="chart-title">Phân tích năng lực chuẩn Bloom</h4>
+                <div class="canvas-wrapper">
+                    <canvas id="bloomRadarChart"></canvas>
+                </div>
+            </div>
+
             <p class="feedback-text" *ngIf="aiFeedback">"{{ aiFeedback }}"</p>
-            <p class="subtitle mb-8">AI đã soạn xong lộ trình học cá nhân hóa dành riêng cho bạn!</p>
+            
+            <div class="mastery-badge-container" *ngIf="isMastered">
+                <div class="mastery-badge">
+                    <i class="fas fa-award"></i>
+                    <span>BẠN ĐÃ LÀ BẬC THẦY CHƯƠNG NÀY</span>
+                </div>
+                <p class="subtitle mt-4">Điểm số ấn tượng! Bạn đã nắm vững các kiến thức trọng tâm và có thể bỏ qua lộ trình học bù để tiến thẳng tới chương tiếp theo.</p>
+            </div>
+
+            <p class="subtitle mb-8" *ngIf="!isMastered">AI đã soạn xong lộ trình học cá nhân hóa dành riêng cho bạn!</p>
 
             <div class="actions">
-                <button class="btn-primary" (click)="startLearning()">
-                    <i class="fa-solid fa-rocket"></i> Bắt đầu học theo lộ trình AI
+                <button class="btn-primary" (click)="startLearning()" [class.btn-mastered]="isMastered">
+                    <i class="fa-solid" [class.fa-rocket]="!isMastered" [class.fa-arrow-right]="isMastered"></i> 
+                    {{ isMastered ? 'Khám phá chương tiếp theo' : 'Bắt đầu học theo lộ trình AI' }}
                 </button>
                 <button class="btn-secondary" (click)="goToDashboard()">
                     Về Dashboard

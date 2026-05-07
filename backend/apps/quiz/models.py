@@ -38,11 +38,12 @@ class Question(models.Model):
         ('TRUE_FALSE', 'Đúng/Sai'),
     ]
     LEVEL_CHOICES = [
-        (1, 'Nhận biết (Dễ)'),
-        (2, 'Thông hiểu (Trung bình)'),
-        (3, 'Vận dụng (Khá)'),
-        (4, 'Vận dụng cao (Khó)'),
-        (5, 'Cực khó (Nâng cao)'),
+        (1, 'Nhận biết (Remember)'),
+        (2, 'Thông hiểu (Understand)'),
+        (3, 'Vận dụng (Apply)'),
+        (4, 'Phân tích (Analyze)'),
+        (5, 'Đánh giá (Evaluate)'),
+        (6, 'Sáng tạo (Create)'),
     ]
     quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name='questions')
     
@@ -58,8 +59,16 @@ class Question(models.Model):
     difficulty_level = models.IntegerField(
         choices=LEVEL_CHOICES, 
         default=1,
-        help_text="Mức độ từ 1 (Dễ) đến 5 (Khó)"
+        help_text="Cấp độ nhận thức theo thang đo Bloom (1-6)"
     )
+
+    bloom_level = models.IntegerField(default=1, help_text="Cấp độ Bloom (1-6)")
+    difficulty_score = models.FloatField(default=1.0, help_text="Độ khó thực tế (0.0 - 10.0)")
+    
+    is_input_test = models.BooleanField(default=False, help_text="Sử dụng cho bài kiểm tra đầu vào/phân loại")
+    is_boss_question = models.BooleanField(default=False, help_text="Câu hỏi chốt hạ để vượt tầng tháp")
+    battle_eligible = models.BooleanField(default=False, help_text="Câu hỏi đủ điều kiện sử dụng trong Đấu trường")
+    verified_answer = models.BooleanField(default=False, help_text="Câu hỏi đã được xác minh tính đúng đắn (qua thực tế làm bài)")
 
     question_text = models.TextField()
     question_type = models.CharField(max_length=50, default='MCQ', choices=QUESTION_TYPES)
@@ -102,6 +111,8 @@ class QuizSubmission(models.Model):
     answers_data = models.JSONField(default=dict, blank=True)
     # Danh sách chapter_title mà user trả lời sai (để evaluator dùng)
     wrong_chapters = models.JSONField(default=list, blank=True)
+    # Báo cáo năng lực chi tiết theo Bloom {"bloom_1": 80, "bloom_2": 60, ...}
+    bloom_analysis = models.JSONField(default=dict, blank=True)
     passed = models.BooleanField(default=False)
     submitted_at = models.DateTimeField(auto_now_add=True)
 

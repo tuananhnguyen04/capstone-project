@@ -1,12 +1,10 @@
-"""
-Internal API — Chỉ AI Service gọi được, xác thực bằng X-Internal-Key header.
-Endpoint này nhận kết quả từ AI Evaluator và tạo LearningPath + LearningPathItems.
-"""
 import os
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+from django.utils import timezone
 import json
+import traceback
 
 INTERNAL_API_KEY = os.environ.get("INTERNAL_API_KEY", "internal-service-key-2024")
 
@@ -238,12 +236,17 @@ def create_chapter_learning_path(request):
         order = 0
         items_created = 0
         lessons = Lesson.objects.filter(chapter=chapter).order_by('order_num')
+        
+        # Mastery logic: Nếu >= 80% thì Mastered All (Skip)
+        is_mastered_all = (score >= 80)
 
         for lesson in lessons:
-            # Fuzzy match mastery_map
-            m_level = "GREEN"
+            # Ưu tiên lấy từ mastery_map (AI chẩn đoán)
+            m_level = "GREEN" if is_mastered_all else "PENDING"
             specific_errors = []
+            
             lesson_title_lower = lesson.title.lower()
+            found_in_map = False
             for ai_key, ai_val in mastery_map.items():
                 if ai_key.lower() in lesson_title_lower or lesson_title_lower in ai_key.lower():
                     if isinstance(ai_val, dict):
@@ -251,7 +254,12 @@ def create_chapter_learning_path(request):
                         specific_errors = ai_val.get("specific_errors", [])
                     else:
                         m_level = str(ai_val)
+                    found_in_map = True
                     break
+            
+            # Nếu không có trong map và không phải trường hợp Mastered All -> Mặc định là RED (cần học)
+            if not found_in_map and not is_mastered_all:
+                m_level = "RED"
 
             item_type = 'LESSON'
             path_item = LearningPathItem.objects.create(
@@ -260,16 +268,42 @@ def create_chapter_learning_path(request):
                 lesson=lesson,
                 topic=None,
                 order_num=order,
-                is_unlocked=(order == 0),
+                is_unlocked=True if (is_mastered_all or order == 0) else False,
             )
+            
+            # Status determination
+            status = 'COMPLETED' if (is_mastered_all or m_level == 'GREEN') else 'PENDING'
+            
             LearningProgress.objects.create(
                 user=user,
                 learning_path_item=path_item,
                 mastery_level=m_level,
+                status=status,
+                completed_at=timezone.now() if status == 'COMPLETED' else None,
                 error_tags=specific_errors if m_level in ['RED', 'YELLOW'] else []
             )
             order += 1
             items_created += 1
+
+        # [MỚI] Nếu Mastered hết chương, đánh dấu hoàn thành và mở khóa chương tiếp theo (nếu có)
+        if is_mastered_all:
+            path.status = 'COMPLETED'
+            path.save()
+            
+            next_chapter = None
+            if chapter.order_num is not None:
+                next_chapter = Chapter.objects.filter(
+                    subject=chapter.subject, 
+                    order_num__gt=chapter.order_num
+                ).order_by('order_num').first()
+            
+            if next_chapter:
+                # Tạo một LearningPath rỗng hoặc PENDING cho chương tiếp theo để Frontend hiển thị "Mở khóa"
+                LearningPath.objects.get_or_create(
+                    user=user,
+                    chapter=next_chapter,
+                    defaults={"subject": chapter.subject, "status": "LOCKED"}
+                )
 
         print(f"[Internal] Chapter LearningPath #{path.id} created {items_created} items (chapter={chapter_id}, user={user_id})")
 

@@ -67,9 +67,19 @@ echo 💾 Dang nap du lieu khoi tao (Mon hoc, Danh muc ^& Sach giao khoa)...
 %DOCKER_CMD% exec backend python scripts/seed_subjects.py
 %DOCKER_CMD% exec backend python scripts/seed_curriculum_v2.py
 %DOCKER_CMD% exec backend python scripts/seed_chemistry_geography.py
+%DOCKER_CMD% exec backend python scripts/link_gdcd_docs.py
 
 echo 🔄 Dang dong bo cau truc sach giao khoa (Chapters/Lessons)...
 %DOCKER_CMD% exec backend python manage.py sync_textbooks
+
+echo 🧠 Dang nạp câu hỏi phân tầng Bloom (3-1-1 Strategy)...
+%DOCKER_CMD% exec backend python manage.py seed_ai_questions --limit=10
+
+echo 🚀 Dang nang cap cau hoi cu sang chuan Bloom Taxonomy...
+%DOCKER_CMD% exec backend python scripts/fix_legacy_bloom.py
+
+echo 🛠️  Dang tu sua loi du lieu (Self-healing Orphan Questions)...
+%DOCKER_CMD% exec backend python scripts/db_self_heal.py
 
 echo 🏰 Dang nap du lieu Dau truong ^& Cua hang...
 %DOCKER_CMD% exec backend python seed_arena.py

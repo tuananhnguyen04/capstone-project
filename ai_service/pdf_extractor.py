@@ -32,7 +32,27 @@ async def extract_toc_from_pdf(pdf_path: str):
         return None
 
     num_pages_to_check = min(15, len(doc))
-    content_parts = [{"type": "text", "text": "Extract TOC structure in JSON format: [{\"chapter_title\": \"...\", \"lessons\": [{\"lesson_title\": \"...\", \"page_start\": 0}]}]"}]
+    content_parts = [{
+        "type": "text", 
+        "text": (
+            "BẠN LÀ CHUYÊN GIA PHÂN TÍCH CHƯƠNG TRÌNH HỌC (CURRICULUM SPECIALIST).\n"
+            "Hãy phân tích các hình ảnh mục lục từ sách giáo khoa này và trích xuất cấu trúc chương trình học chính xác.\n\n"
+            "QUY TẮC TRÍCH XUẤT:\n"
+            "1. Chỉ lấy các 'Chương' (hoặc 'Phần' lớn) và các 'Bài học' (hoặc 'Chủ đề' cụ thể) mang nội dung kiến thức cốt lõi.\n"
+            "2. BỎ QUA HOÀN TOÀN các mục không phải kiến thức: Lời nói đầu, Hướng dẫn sử dụng sách, Mục lục, Phụ lục, Bảng tra cứu, Thuật ngữ, Tài liệu tham khảo.\n"
+            "3. Cấu trúc phân cấp: Mỗi 'chapter' phải chứa một danh sách các 'lessons' tương ứng bên trong nó.\n"
+            "4. Trích xuất chính xác 'page_start' (số trang bắt đầu) của từng bài học dựa trên thông tin trong mục lục.\n\n"
+            "YÊU CẦU TRẢ VỀ ĐỊNH DẠNG JSON DUY NHẤT (KHÔNG GIẢI THÍCH THÊM):\n"
+            "[\n"
+            "  {\n"
+                "\"chapter_title\": \"Tên chương (ví dụ: Chương I: ...)\",\n"
+                "\"lessons\": [\n"
+                    "{\"lesson_title\": \"Tên bài học (ví dụ: Bài 1: ...)\", \"page_start\": 12}\n"
+                "]\n"
+            "  }\n"
+            "]"
+        )
+    }]
 
     for i in range(num_pages_to_check):
         page = doc.load_page(i)

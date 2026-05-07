@@ -82,6 +82,10 @@
 
         <div class="chapter-info">
           <h2 class="chapter-title">{{ chapter.title }}</h2>
+          <div class="mastery-indicator" *ngIf="chapter.is_mastered">
+            <i class="fas fa-award"></i>
+            <span>ĐÃ THÔNG THẠO</span>
+          </div>
           <p class="chapter-desc" *ngIf="chapter.description">{{ chapter.description }}</p>
           <p class="chapter-desc" *ngIf="!chapter.description">
             Kiểm tra kiến thức toàn diện của chương này
@@ -114,7 +118,10 @@
         </div>
 
         <!-- Tested Badge (Absolute top right) -->
-        <div class="tested-badge" *ngIf="chapter.has_learning_path">
+        <div class="tested-badge mastered" *ngIf="chapter.is_mastered">
+          <i class="fas fa-crown"></i> ĐÃ TINH THÔNG
+        </div>
+        <div class="tested-badge" *ngIf="chapter.has_learning_path && !chapter.is_mastered">
           <i class="fas fa-check-circle"></i> Đang học
         </div>
 

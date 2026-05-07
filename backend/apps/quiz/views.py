@@ -88,7 +88,14 @@ class PreTestView(APIView):
                         json={
                             "subject_name": subject.name,
                             "grade_level": subject.grade_level,
-                            "num_questions": 10
+                            "num_questions": 10,
+                            "context": (
+                                "YÊU CẦU PHÂN TẦNG BLOOM (1-6):\n"
+                                "- 4 câu Mức 1-2 (Nhận biết/Thông hiểu)\n"
+                                "- 4 câu Mức 3-4 (Vận dụng/Phân tích)\n"
+                                "- 2 câu Mức 5-6 (Đánh giá/Sáng tạo)\n"
+                                "Đảm bảo mỗi câu có bloom_level và difficulty_score chính xác."
+                            )
                         },
                         headers=AI_HEADERS,
                         timeout=60.0
@@ -145,6 +152,8 @@ class PreTestView(APIView):
                 question_type='MCQ',
                 chapter_title=q_data.get('chapter_title', ''),
                 explanation=q_data.get('explanation', ''),
+                bloom_level=int(q_data.get('bloom_level', 1)),
+                difficulty_level=int(q_data.get('difficulty_score', 1)),
                 order_num=i
             )
             for j, option_text in enumerate(q_data.get('options', [])):
@@ -171,7 +180,7 @@ class PreTestSubmitView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         quiz_id = serializer.validated_data['quiz_id']
-        user_answers = serializer.validated_data['answers']  # {str(question_id): answer_id}
+        user_answers = serializer.validated_data['answers']
 
         try:
             quiz = Quiz.objects.prefetch_related('questions__answers').get(
@@ -180,40 +189,50 @@ class PreTestSubmitView(APIView):
         except Quiz.DoesNotExist:
             return Response({"error": "Pre-test không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
 
-        # ── Tính điểm & xác định điểm số từng chương ────────────────────────
+        # ── Per-chapter & Per-Bloom scoring ─────────────────────────────────
         questions = list(quiz.questions.prefetch_related('answers').all())
         total = len(questions)
         correct_count = 0
         wrong_chapters = []
         answers_data = {}
-        # NEW: Per-chapter scoring {chapter_title: {"correct": n, "total": n}}
         chapter_stats: dict = {}
+        bloom_stats: dict = {i: {"correct": 0, "total": 0} for i in range(1, 7)}
 
         for question in questions:
             chosen_answer_id = user_answers.get(str(question.id))
             answers_data[str(question.id)] = chosen_answer_id
 
+            # Chapter Stats
             ch = question.chapter_title or "Kiến thức chung"
             if ch not in chapter_stats:
                 chapter_stats[ch] = {"correct": 0, "total": 0}
             chapter_stats[ch]["total"] += 1
 
+            # Bloom Stats
+            bl = question.difficulty_level or 1
+            bloom_stats[bl]["total"] += 1
+
             correct_answer = question.answers.filter(is_correct=True).first()
             if correct_answer and chosen_answer_id == correct_answer.id:
                 correct_count += 1
                 chapter_stats[ch]["correct"] += 1
+                bloom_stats[bl]["correct"] += 1
             else:
                 if ch not in wrong_chapters:
                     wrong_chapters.append(ch)
 
-        # Convert to chapter_scores: {chapter_title: score_pct (0-100)}
+        # Convert to analysis data
         chapter_scores = {
             ch: round((stats["correct"] / stats["total"]) * 100, 1)
             for ch, stats in chapter_stats.items()
         }
+        bloom_analysis = {
+            f"bloom_{bl}": round((stats["correct"] / stats["total"]) * 100, 1) if stats["total"] > 0 else 100
+            for bl, stats in bloom_stats.items()
+        }
 
         score = round((correct_count / total) * 100, 2) if total > 0 else 0
-        passed = score >= quiz.passing_score
+        passed = score >= 80
 
         # ── Lưu submission ────────────────────────────────────────────────────
         submission = QuizSubmission.objects.create(
@@ -222,6 +241,7 @@ class PreTestSubmitView(APIView):
             score=score,
             answers_data=answers_data,
             wrong_chapters=wrong_chapters,
+            bloom_analysis=bloom_analysis,
             passed=passed
         )
 
@@ -285,10 +305,11 @@ class PreTestResultView(APIView):
             "subject_id": path.subject_id,
             "subject_name": path.subject.name,
             "ai_feedback": path.ai_feedback,
+            "bloom_analysis": submission.bloom_analysis,
             "questions": q_serializer.data,
             "user_answers": submission.answers_data,   # {str(question_id): answer_id}
             "wrong_chapters": submission.wrong_chapters,
-            "correct_count": submission.quiz.questions.count() - len(submission.wrong_chapters) # Ước tính hoặc tính chính xác hơn nếu cần
+            "correct_count": submission.quiz.questions.count() - len(submission.wrong_chapters)
         })
 
 
@@ -417,23 +438,34 @@ class ChapterTestSubmitView(APIView):
         total = questions.count()
         wrong_details = []
         answers_data = {}
+        bloom_stats: dict = {i: {"correct": 0, "total": 0} for i in range(1, 7)}
 
         for q in questions:
             chosen_id = user_answers.get(str(q.id))
             answers_data[str(q.id)] = chosen_id
+            
+            bl = q.difficulty_level or 1
+            bloom_stats[bl]["total"] += 1
+
             correct_ans = q.answers.filter(is_correct=True).first()
             if correct_ans and chosen_id == correct_ans.id:
                 correct_count += 1
+                bloom_stats[bl]["correct"] += 1
             else:
                 user_ans_obj = q.answers.filter(id=chosen_id).first()
                 wrong_details.append({
                     "question": q.question_text,
                     "student_chose": user_ans_obj.answer_text if user_ans_obj else "Không chọn",
                     "correct_answer": correct_ans.answer_text if correct_ans else "N/A",
-                    "topic": getattr(q.topic, 'title', getattr(q, 'chapter_title', chapter.title))
+                    "topic": getattr(q.topic, 'title', getattr(q, 'chapter_title', chapter.title)),
+                    "bloom_level": bl
                 })
 
         score = round((correct_count / total) * 100, 2) if total > 0 else 0
+        bloom_analysis = {
+            f"bloom_{bl}": round((stats["correct"] / stats["total"]) * 100, 1) if stats["total"] > 0 else 100
+            for bl, stats in bloom_stats.items()
+        }
 
         # ── Tìm hoặc tạo Quiz đại diện (chapter-test quiz) để gắn vào Submission ────────
         # Dùng quiz_type='CHAPTER_TEST', mỗi chương 1 quiz virtual
@@ -460,7 +492,8 @@ class ChapterTestSubmitView(APIView):
             score=score,
             answers_data=answers_data,
             wrong_chapters=[d["topic"] for d in wrong_details], # backward compat
-            passed=(score >= 60)
+            bloom_analysis=bloom_analysis,
+            passed=(score >= 80) # 80% Mastery Threshold
         )
 
         # ── Kích hoạt AI Evaluator (chapter-based) ───────────────────────────────
@@ -531,6 +564,22 @@ class ChapterTestResultView(APIView):
         ).prefetch_related('answers')
         q_serializer = QuestionWithAnswerSerializer(questions, many=True)
 
+        # Tìm chương kế tiếp
+        next_chapter = None
+        if chapter:
+            if chapter.order_num is not None:
+                next_chapter = Chapter.objects.filter(
+                    subject=submission.quiz.subject,
+                    order_num__gt=chapter.order_num
+                ).order_by('order_num').first()
+            
+            # Fallback nếu không có order_num hoặc không tìm thấy theo order_num
+            if not next_chapter:
+                next_chapter = Chapter.objects.filter(
+                    subject=submission.quiz.subject,
+                    id__gt=chapter.id
+                ).order_by('id').first()
+
         return Response({
             "score": float(submission.score),
             "evaluator_status": "completed",
@@ -539,7 +588,9 @@ class ChapterTestResultView(APIView):
             "subject_name": submission.quiz.subject.name,
             "chapter_id": chapter.id if chapter else None,
             "chapter_title": chapter.title if chapter else None,
+            "next_chapter_id": next_chapter.id if next_chapter else None,
             "ai_feedback": path.ai_feedback,
+            "bloom_analysis": submission.bloom_analysis,
             "questions": q_serializer.data,
             "user_answers": submission.answers_data,
             "wrong_chapters": submission.wrong_chapters,

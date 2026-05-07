@@ -195,6 +195,9 @@ class QuizQuestion(BaseModel):
     options: List[str] = Field(..., description="Danh sách 4 lựa chọn")
     correct_index: int = Field(..., description="Chỉ số đáp án đúng (0-3)")
     explanation: str = Field(..., description="Giải thích chi tiết lý do đáp án đó đúng")
+    bloom_level: int = Field(..., description="Cấp độ Bloom (1-6)")
+    difficulty_score: float = Field(..., description="Độ khó chi tiết (1.0 - 10.0)")
+    is_boss_question: bool = Field(default=False, description="Đánh dấu nếu đây là câu hỏi khó/chốt hạ")
 
 class QuizResponse(BaseModel):
     questions: List[QuizQuestion]
@@ -213,20 +216,30 @@ async def generate_quiz(request: QuizGenerateRequest):
                 resp = await client.get(f"{backend_url}/api/curriculum/lessons/{request.lesson_id}/", timeout=10)
                 if resp.status_code == 200:
                     lesson_data = resp.json()
-                    raw_content = lesson_data.get("content", "")
+                    raw_content = lesson_data.get("content") or ""
                     
-                    import re
-                    page_match = re.search(r'\[PAGE_START:(\d+)\]', raw_content)
+                    if not raw_content:
+                        print(f"⚠️ Lesson {request.lesson_id} has no content tags.")
+                        # Fallback: target_topic vẫn được lấy từ lesson_data
+                        target_topic = lesson_data.get('title', target_topic)
+                    else:
+                        import re
+                    page_match = re.search(r'\[PAGE\s+(\d+)-(\d+)\]', raw_content)
+                    if not page_match:
+                         page_match = re.search(r'\[PAGE_START:(\d+)\]', raw_content)
+                    
                     page_start = int(page_match.group(1)) if page_match else 0
+                    page_end = int(page_match.group(2)) if (page_match and len(page_match.groups()) > 1) else page_start + 2
                     
                     media_path = Path("/app/media/books/pdfs")
                     prefix_map = {"toán": "Toan", "vật lý": "Ly", "hóa học": "Hoa", "địa lý": "Dia", "lịch sử": "Su", "gdcd": "GDCD"}
-                    prefix = prefix_map.get(request.subject_name.lower(), "Toan")
+                    sub_name = (request.subject_name or "Toán").lower()
+                    prefix = prefix_map.get(sub_name, "Toan")
                     
                     matches = list(media_path.glob(f"{prefix}_{request.grade_level}*.pdf"))
                     if matches:
                         pdf_file = str(matches[0])
-                        lesson_content = await extract_pages_content(pdf_file, page_start, page_start + 2)
+                        lesson_content = await extract_pages_content(pdf_file, page_start, page_end)
                         target_topic = lesson_data['title']
         except Exception as e:
             print(f"⚠️ RAG failed: {e}")
@@ -261,17 +274,17 @@ async def generate_quiz(request: QuizGenerateRequest):
         subject_instructions = "Hãy soạn câu hỏi chuẩn sư phạm, bám sát nội dung cung cấp."
 
     prompt_text = (
-        f"BẠN LÀ SIÊU GIA SƯ AI (EXPERT AI TUTOR) THEO PHƯƠNG PHÁP ADAPTIVE LEARNING.\n"
+        f"BẠN LÀ SIÊU GIA SƯ AI THEO PHƯƠNG PHÁP MASTERY LEARNING & BLOOM TAXONOMY.\n"
         f"Mục tiêu: Giúp học sinh làm chủ bài học: \"{target_topic}\" (Lớp {request.grade_level}).\n\n"
-        f"QUY TẮC GIẢNG DẠY (BẮT BUỘC):\n"
-        f"1. MICRO-LEARNING: Chia nhỏ kiến thức thành từng hạt nhân. Không giảng giải quá dài.\n"
-        f"2. SOCRATIC METHOD: Đặt câu hỏi gợi mở để học sinh tự suy luận. Không đưa đáp án ngay.\n"
-        f"3. SCAFFOLDING (GIÀN GIÁO): Hỗ trợ vừa đủ, khi học sinh tiến bộ thì rút dần sự hỗ trợ.\n"
-        f"4. ERROR ANALYSIS: Nếu có thông tin lỗi sai, hãy phân tích 'Tại sao' học sinh sai (do ẩu hay do hổng kiến thức).\n\n"
-        f"--- NỘI DUNG SÁCH GIÁO KHOA CHUẨN ---\n"
+        f"NHIỆM VỤ: Soạn {request.num_questions} câu hỏi luyện tập phân tầng theo thang đo Bloom (1-6).\n"
+        f"CẤU TRÚC ĐỘ KHÓ:\n"
+        f"- Bloom 1-2 (Nhận biết/Thông hiểu): Độ khó 1-4.\n"
+        f"- Bloom 3-4 (Vận dụng/Phân tích): Độ khó 5-7.\n"
+        f"- Bloom 5-6 (Đánh giá/Sáng tạo): Độ khó 8-10.\n\n"
+        f"--- NỘI DUNG SÁCH GIÁO KHOA CHUẨN (RAG) ---\n"
         f"{custom_context if custom_context else lesson_content}\n"
         f"--- KẾT THÚC ---\n\n"
-        f"YÊU CẦU: Soạn {request.num_questions} câu hỏi luyện tập sâu sắc cho bài này.\n"
+        f"YÊU CẦU RIÊNG CHO MÔN {request.subject_name.upper()}:\n"
         f"{subject_instructions}\n"
         "ĐẢM BẢO: Câu hỏi mang tính ứng dụng cao, giải thích có tâm và truyền cảm hứng."
     )
@@ -288,7 +301,10 @@ async def generate_quiz(request: QuizGenerateRequest):
                 "question": q.question,
                 "options": q.options,
                 "correct_index": q.correct_index,
-                "explanation": q.explanation
+                "explanation": q.explanation,
+                "bloom_level": q.bloom_level,
+                "difficulty_score": q.difficulty_score,
+                "is_boss_question": q.is_boss_question
             })
             
         return {"questions": questions_list, "count": len(questions_list)}

@@ -30,6 +30,7 @@ export interface Chapter {
   subject: number;
   has_learning_path?: boolean;
   learning_path_id?: number;
+  is_mastered?: boolean;
 }
 
 @Injectable({

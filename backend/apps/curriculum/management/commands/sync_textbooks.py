@@ -46,7 +46,7 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(f"File không tồn tại: {pdf_path}"))
                 continue
 
-            self.stdout.write(self.style.SUCCESS(f"\n🔄 Đang xử lý: {doc.title} ({pdf_path})"))
+            self.stdout.write(self.style.SUCCESS(f"\n[Processing]: {doc.title} ({pdf_path})"))
 
             # Gửi đường dẫn file nội bộ cho AI Service (đã được mount volume)
             payload = {"pdf_path": f"/app/media/{str(doc.pdf_file)}"}
@@ -93,14 +93,52 @@ class Command(BaseCommand):
                 l_title = lesson_info.get('lesson_title', f"Bài {l_idx+1}")
                 page_start = lesson_info.get('page_start', 0)
                 
-                # Lưu thông tin page_start vào header/description vì model cần metadata
-                content_metadata = f"[PAGE_START:{page_start}]"
+                # Tính toán page_end (trang bắt đầu của bài sau - 1)
+                page_end = page_start + 2 
+                if l_idx < len(lessons_info) - 1:
+                    next_page = lessons_info[l_idx+1].get('page_start')
+                    if next_page and next_page > page_start:
+                        page_end = next_page - 1
                 
-                Lesson.objects.create(
+                lesson = Lesson.objects.create(
                     chapter=chapter,
                     title=l_title,
                     order_num=l_idx + 1,
-                    content=content_metadata
+                    content=f"[PAGE {page_start}-{page_end}]"
                 )
+
+                # --- RAG: Trích xuất nội dung bài học ---
+                self.stdout.write(f"   + Đang trích xuất nội dung: {l_title} (Trang {page_start}-{page_end})...")
+                
+                from apps.curriculum.models import Topic, ContentChunk
+                doc = SubjectDocument.objects.filter(subject=subject).first()
+                if doc:
+                    extract_url = AI_SERVICE_URL.replace("/extract-toc", "/extract-pages")
+                    payload = {
+                        "pdf_path": f"/app/media/{str(doc.pdf_file)}",
+                        "start_page": page_start,
+                        "end_page": page_end
+                    }
+                    try:
+                        headers = {"X-AI-Service-Key": settings.AI_SERVICE_KEY}
+                        res = requests.post(extract_url, json=payload, headers=headers, timeout=120)
+                        if res.status_code == 200:
+                            content = res.json().get('content', '')
+                            if content:
+                                topic = Topic.objects.create(
+                                    lesson=lesson,
+                                    title="Nội dung chính",
+                                    content=content[:200] + "...",
+                                    order_num=1
+                                )
+                                ContentChunk.objects.create(
+                                    topic=topic,
+                                    raw_content=content,
+                                    page_number=page_start,
+                                    chunk_index=1
+                                )
+                                self.stdout.write(self.style.SUCCESS(f"     => Đã lưu RAG content cho {l_title}"))
+                    except Exception as e:
+                        self.stdout.write(self.style.ERROR(f"     => Lỗi trích xuất: {e}"))
         
-        self.stdout.write(self.style.SUCCESS(f"✅ Đã lưu xong {len(chapters_data)} chương cho {subject.name}!"))
+        self.stdout.write(self.style.SUCCESS(f"DONE: Saved {len(chapters_data)} chapters for {subject.name}!"))

@@ -162,6 +162,38 @@
   padding: 40px 24px;
 }
 
+/* Mastery Indicator inside card */
+.mastery-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.3rem 0.8rem;
+  background: linear-gradient(135deg, #FFD700, #FFA500);
+  color: #000;
+  border-radius: 50px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(255, 215, 0, 0.2);
+}
+
+.mastery-indicator i {
+  font-size: 0.85rem;
+}
+
+/* Mastery Badge (Top Right) */
+.tested-badge.mastered {
+  background: linear-gradient(135deg, #FFD700, #FFA500);
+  color: #000;
+  font-weight: 900;
+  box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+  border: none;
+}
+
+.chapter-card.is-tested.mastered {
+  border-color: #FFD700;
+}
+
 /* Section label */
 .section-label {
   display: flex;
@@ -395,6 +427,19 @@
   align-items: center;
   gap: 6px;
   z-index: 10;
+}
+
+.tested-badge.mastered {
+  background: rgba(245, 197, 24, 0.15);
+  border: 1px solid rgba(245, 197, 24, 0.5);
+  color: var(--gold);
+  box-shadow: 0 0 15px rgba(245, 197, 24, 0.3);
+  animation: goldGlow 2s infinite alternate;
+}
+
+@keyframes goldGlow {
+  from { box-shadow: 0 0 10px rgba(245, 197, 24, 0.2); }
+  to { box-shadow: 0 0 20px rgba(245, 197, 24, 0.5); }
 }
 
 .chapter-cta.cta-tested .cta-text {

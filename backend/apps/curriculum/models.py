@@ -31,3 +31,17 @@ class Topic(models.Model):
 
     def __str__(self):
         return f"{self.lesson.title} -> {self.title}"
+
+class ContentChunk(models.Model):
+    """Lưu trữ văn bản thô được trích xuất từ sách để phục vụ RAG."""
+    topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name='chunks')
+    raw_content = models.TextField()
+    page_number = models.IntegerField(null=True, blank=True)
+    chunk_index = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['chunk_index']
+
+    def __str__(self):
+        return f"Chunk {self.chunk_index} of {self.topic.title}"

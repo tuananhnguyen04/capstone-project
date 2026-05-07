@@ -24,7 +24,7 @@ class QuestionSerializer(serializers.ModelSerializer):
         model = Question
         fields = [
             'id', 'question_text', 'question_type', 'topic', 
-            'difficulty_level', 'difficulty_display', 
+            'difficulty_level', 'bloom_level', 'difficulty_display', 
             'chapter_title', 'order_num', 'answers'
         ]
 
@@ -38,7 +38,7 @@ class QuestionWithAnswerSerializer(serializers.ModelSerializer):
         model = Question
         fields = [
             'id', 'question_text', 'question_type', 'topic',
-            'difficulty_level', 'difficulty_display',
+            'difficulty_level', 'bloom_level', 'difficulty_display',
             'chapter_title', 'order_num', 'answers', 'explanation'
         ]
 
@@ -62,8 +62,11 @@ class QuizSerializer(serializers.ModelSerializer):
 class QuizSubmissionSerializer(serializers.ModelSerializer):
     class Meta:
         model = QuizSubmission
-        fields = ['id', 'user', 'quiz', 'score', 'answers_data', 'wrong_chapters', 'passed', 'submitted_at']
-        read_only_fields = ['user', 'submitted_at', 'score', 'wrong_chapters', 'passed']
+        fields = [
+            'id', 'user', 'quiz', 'score', 'answers_data', 
+            'wrong_chapters', 'bloom_analysis', 'passed', 'submitted_at'
+        ]
+        read_only_fields = ['user', 'submitted_at', 'score', 'wrong_chapters', 'bloom_analysis', 'passed']
 
 
 class PreTestSubmitSerializer(serializers.Serializer):
