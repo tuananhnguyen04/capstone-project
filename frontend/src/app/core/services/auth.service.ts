@@ -85,4 +85,28 @@ export class AuthService {
   register(userData: any): Observable<any> {
     return this.http.post(`${this.apiUrl}/register`, userData);
   }
+
+  forgotPassword(email: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/forgot-password`, { email });
+  }
+
+  resetPassword(data: any): Observable<any> {
+    return this.http.post(`${this.apiUrl}/reset-password`, data);
+  }
+
+  updateProfile(data: { full_name?: string; avatar_url?: string; ai_preferences?: string }): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/me/update`, data);
+  }
+
+  getPublicProfile(username: string): Observable<any> {
+    return this.http.get(`${this.apiUrl}/profile/${username}`);
+  }
+
+  logoutApi(refreshToken: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/logout`, { refresh_token: refreshToken });
+  }
+
+  getCurrentUser(): Observable<any> {
+    return this.http.get(`${this.apiUrl}/me`);
+  }
 }

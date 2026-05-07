@@ -8,7 +8,12 @@ User = get_user_model()
 class CustomUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'role', 'rank', 'total_xp', 'grade_level', 'avatar_url', 'full_name')
+        fields = (
+            'id', 'username', 'email', 'role', 'rank',
+            'total_xp', 'grade_level', 'avatar_url', 'full_name',
+            'bio', 'date_of_birth', 'current_streak', 'max_streak', 'gems', 'created_at'
+        )
+        read_only_fields = ('id', 'role', 'rank', 'total_xp', 'gems', 'current_streak', 'max_streak')
 
 class RegisterSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(
@@ -61,6 +66,14 @@ class RegisterSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
     password = serializers.CharField(required=True, write_only=True)
+
+class PasswordResetSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+class ResetPasswordConfirmSerializer(serializers.Serializer):
+    password = serializers.CharField(min_length=6, write_only=True)
+    token = serializers.CharField()
+    uidb64 = serializers.CharField()
 
 # ─── Learning Path Serializers ───────────────────────────────────────────────
 

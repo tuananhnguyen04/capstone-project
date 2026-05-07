@@ -24,16 +24,46 @@ export class Dashboard implements OnInit {
 
   stats = { easy: 0, medium: 0, hard: 0, total: 0 };
 
+  userAvatarUrl: string = '';
+  userUsername: string = '';
+
   private subjectService = inject(SubjectService);
   private authService = inject(AuthService);
   private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
 
   ngOnInit(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      this.userName = localStorage.getItem('user_name') || 'Người học';
-    }
+    this.loadUserProfile();
     this.loadSubjects();
+  }
+
+  loadUserProfile(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.authService.getCurrentUser().subscribe({
+        next: (user) => {
+          this.userName = user.full_name || user.username || 'Người học';
+          this.userAvatarUrl = user.avatar_url || '';
+          this.userUsername = user.username || '';
+          this.streak = user.current_streak || 0;
+        },
+        error: () => {
+          this.userName = localStorage.getItem('user_name') || 'Người học';
+        }
+      });
+    }
+  }
+
+  getAvatarUrl(): string {
+    const displayName = this.userName || 'User';
+    if (this.userAvatarUrl && this.userAvatarUrl.startsWith('http') && this.userAvatarUrl.length < 200) {
+      return this.userAvatarUrl;
+    }
+    return `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}&backgroundColor=5c57d9&chars=1`;
+  }
+
+  handleImageError(event: any): void {
+    const displayName = this.userName || 'U';
+    event.target.src = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}&backgroundColor=5c57d9&chars=1`;
   }
 
   loadSubjects(): void {
