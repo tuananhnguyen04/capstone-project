@@ -44,6 +44,8 @@ export interface LearningPath {
   subject: any;
   subject_name: string;
   grade_level: number;
+  chapter?: number;
+  chapter_title?: string;
   pre_test_score: number;
   strategy: 'foundation' | 'standard' | 'advanced';
   ai_feedback: string;

@@ -12,23 +12,31 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--subject_id', type=int, help='ID môn học cụ thể')
-        parser.add_argument('--limit', type=int, default=5, help='Số lượng topic tối đa để xử lý mỗi lần chạy')
+        parser.add_argument('--limit', type=int, default=300, help='Số lượng topic tối đa (mặc định 300 để phủ toàn bộ 271 bài)')
 
     def handle(self, *args, **options):
+        # Fix Unicode for Windows
+        import sys
+        if sys.stdout.encoding != 'utf-8':
+            import io
+            sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
         subject_id = options.get('subject_id')
         limit = options.get('limit')
 
-        # Tìm các Topic chưa có câu hỏi
+        # Tìm các Topic chưa có câu hỏi - ƯU TIÊN CÁC BÀI ĐANG TRỐNG
         query = Topic.objects.filter(questions__isnull=True)
         if subject_id:
             query = query.filter(lesson__chapter__subject_id=subject_id)
         
-        topics = query[:limit]
+        # Sắp xếp để nạp theo thứ tự môn/chương/bài
+        topics = query.order_by('lesson__chapter__subject__grade_level', 'lesson__chapter__subject__name', 'lesson__chapter__order_num', 'lesson__order_num')[:limit]
 
-        if not topics:
-            self.stdout.write(self.style.SUCCESS("Tất cả các Topic đều đã có câu hỏi!"))
+        if not topics.count():
+            self.stdout.write("Tat ca cac Topic deu da co cau hoi!")
             return
 
+        self.stdout.write(f"Bat dau chien dich nap du lieu cho {topics.count()} bai hoc con thieu...")
         ai_url = "http://localhost:8001/api/v1/generate-quiz"
         headers = {"X-AI-Service-Key": settings.AI_SERVICE_KEY}
 
@@ -36,7 +44,7 @@ class Command(BaseCommand):
             subject = topic.lesson.chapter.subject
             chapter = topic.lesson.chapter
             
-            self.stdout.write(f"🚀 Đang sinh câu hỏi phân tầng Bloom cho: {subject.name} - {topic.title}")
+            self.stdout.write(f"Dang sinh cau hoi cho Topic ID: {topic.id}")
 
             # Yêu cầu AI sinh theo cấu trúc: 3 Nhận biết/Thông hiểu, 1 Vận dụng, 1 Phân tích/Đánh giá
             payload = {
@@ -80,7 +88,8 @@ class Command(BaseCommand):
                             chapter_title=chapter.title,
                             explanation=q_data.get('explanation', ''),
                             bloom_level=int(q_data.get('bloom_level', 1)),
-                            difficulty_level=int(q_data.get('difficulty_score', 1))
+                            difficulty_level=int(q_data.get('bloom_level', 1)),
+                            difficulty_score=float(q_data.get('difficulty_score', 1.0))
                         )
                         for idx, opt in enumerate(q_data['options']):
                             Answer.objects.create(
@@ -89,9 +98,9 @@ class Command(BaseCommand):
                                 is_correct=(idx == q_data['correct_index']),
                                 order_num=idx
                             )
-                    self.stdout.write(self.style.SUCCESS(f"✅ Đã nạp 5 câu hỏi (Bloom Mixed) cho {topic.title}"))
+                    self.stdout.write(self.style.SUCCESS(f"Da nap 5 cau hoi cho Topic ID: {topic.id}"))
                 else:
-                    self.stdout.write(self.style.ERROR(f"❌ Lỗi AI Service: {resp.text}"))
+                    self.stdout.write(self.style.ERROR(f"Loi AI Service: {resp.text}"))
             except Exception as e:
-                self.stdout.write(self.style.ERROR(f"❌ Lỗi kết nối: {str(e)}"))
+                self.stdout.write(self.style.ERROR(f"Loi ket noi: {str(e)}"))
 

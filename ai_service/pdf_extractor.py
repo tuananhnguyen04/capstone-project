@@ -41,16 +41,20 @@ async def extract_toc_from_pdf(pdf_path: str):
             "1. Chỉ lấy các 'Chương' (hoặc 'Phần' lớn) và các 'Bài học' (hoặc 'Chủ đề' cụ thể) mang nội dung kiến thức cốt lõi.\n"
             "2. BỎ QUA HOÀN TOÀN các mục không phải kiến thức: Lời nói đầu, Hướng dẫn sử dụng sách, Mục lục, Phụ lục, Bảng tra cứu, Thuật ngữ, Tài liệu tham khảo.\n"
             "3. Cấu trúc phân cấp: Mỗi 'chapter' phải chứa một danh sách các 'lessons' tương ứng bên trong nó.\n"
-            "4. Trích xuất chính xác 'page_start' (số trang bắt đầu) của từng bài học dựa trên thông tin trong mục lục.\n\n"
-            "YÊU CẦU TRẢ VỀ ĐỊNH DẠNG JSON DUY NHẤT (KHÔNG GIẢI THÍCH THÊM):\n"
-            "[\n"
-            "  {\n"
-                "\"chapter_title\": \"Tên chương (ví dụ: Chương I: ...)\",\n"
-                "\"lessons\": [\n"
-                    "{\"lesson_title\": \"Tên bài học (ví dụ: Bài 1: ...)\", \"page_start\": 12}\n"
-                "]\n"
-            "  }\n"
-            "]"
+            "4. Trích xuất chính xác 'page_start' (số trang in trên sách) của từng bài học.\n"
+            "5. QUAN TRỌNG: Hãy xác định 'PDF_OFFSET'. Hãy tìm trang in số '1' (trang nội dung đầu tiên). Nếu trang in số '1' đó nằm ở hình ảnh thứ 5 tôi gửi, thì OFFSET là 4 (vì index bắt đầu từ 0).\n\n"
+            "YÊU CẦU TRẢ VỀ ĐỊNH DẠNG JSON (KHÔNG GIẢI THÍCH):\n"
+            "{\n"
+            "  \"pdf_offset\": 4,\n"
+            "  \"chapters\": [\n"
+            "    {\n"
+            "      \"chapter_title\": \"Tên chương\",\n"
+            "      \"lessons\": [\n"
+            "        {\"lesson_title\": \"Tên bài\", \"page_start\": 12}\n"
+            "      ]\n"
+            "    }\n"
+            "  ]\n"
+            "}"
         )
     }]
 
@@ -87,8 +91,17 @@ async def extract_toc_from_pdf(pdf_path: str):
         import re
         json_match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', raw_text)
         json_str = json_match.group(1) if json_match else raw_text
-        start = json_str.find('[')
-        end = json_str.rfind(']')
+        start_curly = json_str.find('{')
+        start_bracket = json_str.find('[')
+        
+        # Tìm vị trí bắt đầu thực sự (là { hoặc [)
+        if start_curly != -1 and (start_bracket == -1 or start_curly < start_bracket):
+            start = start_curly
+            end = json_str.rfind('}')
+        else:
+            start = start_bracket
+            end = json_str.rfind(']')
+
         if start != -1 and end != -1:
             data = json.loads(json_str[start:end+1])
             return data

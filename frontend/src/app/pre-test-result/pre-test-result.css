@@ -158,8 +158,24 @@
 }
 
 .success-icon.mastered {
-    background: linear-gradient(135deg, #FFD700, #FFA500);
-    box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+    background: linear-gradient(135deg, #FFD700, #FFA500, #FFD700);
+    background-size: 200% 200%;
+    animation: goldShimmer 3s linear infinite, bounceIn 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 0 50px rgba(255, 215, 0, 0.5);
+    color: #000;
+}
+
+@keyframes goldShimmer {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+@keyframes bounceIn {
+    0% { transform: scale(0.3); opacity: 0; }
+    50% { transform: scale(1.1); }
+    70% { transform: scale(0.9); }
+    100% { transform: scale(1); opacity: 1; }
 }
 
 .mastery-badge-container {
@@ -188,12 +204,16 @@
 .btn-mastered {
     background: linear-gradient(135deg, #FFD700, #FFA500) !important;
     color: #000 !important;
-    font-weight: 700;
+    font-weight: 800 !important;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 30px rgba(255, 215, 0, 0.4) !important;
 }
 
 .btn-mastered:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(255, 215, 0, 0.4);
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: 0 15px 40px rgba(255, 215, 0, 0.6) !important;
+    filter: brightness(1.1);
 }
 
 @keyframes fadeIn {

@@ -18,13 +18,26 @@ class AnswerWithCorrectSerializer(serializers.ModelSerializer):
 
 class QuestionSerializer(serializers.ModelSerializer):
     answers = AnswerSerializer(many=True, read_only=True)
-    difficulty_display = serializers.CharField(source='get_difficulty_level_display', read_only=True)
+    bloom_display = serializers.SerializerMethodField()
+    difficulty_display = serializers.SerializerMethodField()
+
+    def get_bloom_display(self, obj):
+        choices = dict(Question.LEVEL_CHOICES)
+        return choices.get(obj.bloom_level, f"Mức {obj.bloom_level}")
+
+    def get_difficulty_display(self, obj):
+        choices = dict(Question.LEVEL_CHOICES)
+        # Nếu difficulty_level sai lệch (do AI nạp nhầm), dùng bloom_level để hiển thị
+        display = choices.get(obj.difficulty_level)
+        if not display:
+            display = choices.get(obj.bloom_level, f"Độ khó {obj.difficulty_level}")
+        return display
 
     class Meta:
         model = Question
         fields = [
             'id', 'question_text', 'question_type', 'topic', 
-            'difficulty_level', 'bloom_level', 'difficulty_display', 
+            'difficulty_level', 'bloom_level', 'difficulty_display', 'bloom_display',
             'chapter_title', 'order_num', 'answers'
         ]
 
@@ -32,13 +45,25 @@ class QuestionSerializer(serializers.ModelSerializer):
 class QuestionWithAnswerSerializer(serializers.ModelSerializer):
     """Dùng sau khi submit — bao gồm đáp án đúng và giải thích."""
     answers = AnswerWithCorrectSerializer(many=True, read_only=True)
-    difficulty_display = serializers.CharField(source='get_difficulty_level_display', read_only=True)
+    bloom_display = serializers.SerializerMethodField()
+    difficulty_display = serializers.SerializerMethodField()
+
+    def get_bloom_display(self, obj):
+        choices = dict(Question.LEVEL_CHOICES)
+        return choices.get(obj.bloom_level, f"Mức {obj.bloom_level}")
+
+    def get_difficulty_display(self, obj):
+        choices = dict(Question.LEVEL_CHOICES)
+        display = choices.get(obj.difficulty_level)
+        if not display:
+            display = choices.get(obj.bloom_level, f"Độ khó {obj.difficulty_level}")
+        return display
 
     class Meta:
         model = Question
         fields = [
             'id', 'question_text', 'question_type', 'topic',
-            'difficulty_level', 'bloom_level', 'difficulty_display',
+            'difficulty_level', 'bloom_level', 'difficulty_display', 'bloom_display',
             'chapter_title', 'order_num', 'answers', 'explanation'
         ]
 

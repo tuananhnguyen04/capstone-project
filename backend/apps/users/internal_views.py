@@ -93,7 +93,7 @@ def create_learning_path(request):
 
         for chapter in all_chapters:
             # Lấy mức độ thông thạo từ AI (Fuzzy matching)
-            m_level = "GREEN" # Mặc định là đã nắm vững nếu không có trong map
+            m_level = "RED" # Mặc định là cần học nếu không có trong map
             ch_title_lower = chapter.title.lower()
             for ai_ch, ai_level in mastery_map.items():
                 if ai_ch.lower() in ch_title_lower or ch_title_lower in ai_ch.lower():
@@ -115,10 +115,13 @@ def create_learning_path(request):
                 )
                 
                 # Tạo record Progress
+                status = 'COMPLETED' if m_level == 'GREEN' else 'PENDING'
                 LearningProgress.objects.create(
                     user=user,
                     learning_path_item=path_item,
                     mastery_level=m_level,
+                    status=status,
+                    completed_at=timezone.now() if status == 'COMPLETED' else None,
                     error_tags=error_tags if m_level == "RED" else []
                 )
                 order += 1

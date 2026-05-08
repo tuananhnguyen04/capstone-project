@@ -75,7 +75,7 @@ services:
       dockerfile: Dockerfile
     container_name: edututor_ai
     # Chạy python main.py
-    command: python main.py
+    command: python -u main.py
     environment:
       - PORT=8001
       - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials.json

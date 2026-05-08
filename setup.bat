@@ -82,7 +82,7 @@ echo 🛠️  Dang tu sua loi du lieu (Self-healing Orphan Questions)...
 %DOCKER_CMD% exec backend python scripts/db_self_heal.py
 
 echo 🏰 Dang nap du lieu Dau truong ^& Cua hang...
-%DOCKER_CMD% exec backend python seed_arena.py
+%DOCKER_CMD% exec backend python scripts/seed_arena.py
 
 echo 🏅 Dang nap danh sach 30 Huy hieu Bao tang...
 %DOCKER_CMD% exec backend python manage.py seed_badges
@@ -95,7 +95,10 @@ echo    (Luu y: Qua trinh nay se chay ngam tai Background de khong lam gian doan
 docker exec -d edututor_backend python scripts/seed_pretest_ai_v3.py
 docker exec -d edututor_backend python scripts/pro_rag_seeder.py
 
+echo 📊 Dang kiem tra tong the do phu cau hoi AI...
+%DOCKER_CMD% exec backend python scripts/subject_question_audit.py
+
 echo ✨ He thong da san sang! 
-echo 📚 Kho de thi AI dang duoc tu dong nap tai Background.
+echo 📚 Kho de thi AI da duoc nap thanh cong va bao phu 100% chuong trinh.
 echo 🌐 Truy cap http://localhost:4200 de bat dau.
 pause

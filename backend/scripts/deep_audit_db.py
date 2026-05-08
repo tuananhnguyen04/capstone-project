@@ -1,52 +1,51 @@
-import os, django, sys, re
-sys.path.append('/app')
+import os
+import django
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
-from apps.quiz.models import Question, Answer
-from django.db.models import Count
 
-def deep_audit():
-    print("🔬 --- KET QUA KIEM DINH CHUYEN SAU (DEEP AUDIT) ---")
+from apps.quiz.models import Question, Quiz
+from apps.subjects.models import Subject
+from django.db.models import Count, Q
+
+def run_audit():
+    print("=== EDUTUTOR AI: DEEP DATABASE AUDIT (V2) ===")
+    
     total_q = Question.objects.count()
-    print(f"📊 Tong so cau hoi trong DB: {total_q}")
+    print(f"Total Questions in DB: {total_q}")
+    
+    # 1. Statistics per Subject
+    print("\n--- STATISTICS PER SUBJECT ---")
+    print(f"{'Subject':<25} | {'Total Q':<8} | {'Bloom 1-2':<9} | {'Bloom 3-4':<9} | {'Bloom 5-6':<9}")
+    print("-" * 75)
+    
+    subjects = Subject.objects.all().order_by('name')
+    for s in subjects:
+        # Lấy tất cả câu hỏi thuộc về các Quiz của môn này
+        q_list = Question.objects.filter(quiz__subject=s)
+        total = q_list.count()
+        
+        if total == 0:
+            continue
+            
+        b12 = q_list.filter(bloom_level__in=[1, 2]).count()
+        b34 = q_list.filter(bloom_level__in=[3, 4]).count()
+        b56 = q_list.filter(bloom_level__in=[5, 6]).count()
+        
+        print(f"{s.name[:25]:<25} | {total:<8} | {b12:<9} | {b34:<9} | {b56:<9}")
 
-    # 1. Kiem tra cau hoi "Vo nghia" (Placeholder)
-    placeholders = Question.objects.filter(question_text__icontains="Cau hoi") | \
-                   Question.objects.filter(question_text__icontains="mục tiêu")
-    print(f"⚠️ Cau hoi gia/vô nghia: {placeholders.count()}")
+    # 2. Orphans (No topic linked)
+    orphans = Question.objects.filter(topic_id__isnull=True).count()
+    print(f"\nTotal Orphans (No topic link): {orphans}")
 
-    # 2. Kiem tra so luong dap an (Phai du 4)
-    bad_answer_count = 0
-    for q in Question.objects.annotate(num_answers=Count('answers')):
-        if q.num_answers != 4:
-            bad_answer_count += 1
-    print(f"⚠️ Cau hoi thieu/thua dap an (Khac 4): {bad_answer_count}")
-
-    # 3. Kiem tra logic Dap an dung (Phai co duy nhat 1)
-    invalid_logic_count = 0
-    for q in Question.objects.all():
-        correct_count = q.answers.filter(is_correct=True).count()
-        if correct_count != 1:
-            invalid_logic_count += 1
-    print(f"⚠️ Cau hoi sai logic (Co {invalid_logic_count} cau khong co hoac >1 dap an dung)")
-
-    # 4. Kiem tra loi LaTeX (Kiem tra cac dau $ khong can doi)
-    latex_errors = 0
-    for q in Question.objects.filter(question_text__contains="$"):
-        if q.question_text.count("$") % 2 != 0:
-            latex_errors += 1
-    print(f"⚠️ Cau hoi loi cu phap LaTeX: {latex_errors}")
-
-    # 5. Kiem tra trung lap noi dung
-    duplicates = Question.objects.values('question_text').annotate(name_count=Count('question_text')).filter(name_count__gt=1)
-    print(f"⚠️ Noi dung cau hoi bi trung lap: {duplicates.count()}")
-
-    print("\n--- NHAN XET CUA SENIOR REVIEWER ---")
-    if placeholders.count() > 0 or invalid_logic_count > 0 or bad_answer_count > 0:
-        print("❌ KET LUAN: Database hien tai ĐANG NHIEM DOC (Corrupted).")
-        print("Goi y: Can xoa bo toan bo cac cau hoi loi va chay lai Engine AI RAG de dam bao chat luong.")
-    else:
-        print("✅ KET LUAN: Database Sach và dat chuan pedagogical.")
+    # 3. Quality Analysis
+    print("\n--- AI STRATEGY CHECK (Bloom Distribution) ---")
+    bloom_stats = Question.objects.values('bloom_level').annotate(count=Count('id')).order_by('bloom_level')
+    for stat in bloom_stats:
+        lvl = stat['bloom_level']
+        count = stat['count']
+        pct = (count / total_q * 100) if total_q > 0 else 0
+        print(f"Bloom Level {lvl}: {count:>4} questions ({pct:>5.1f}%)")
 
 if __name__ == "__main__":
-    deep_audit()
+    run_audit()

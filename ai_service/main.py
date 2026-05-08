@@ -274,26 +274,39 @@ async def generate_quiz(request: QuizGenerateRequest):
         subject_instructions = "Hãy soạn câu hỏi chuẩn sư phạm, bám sát nội dung cung cấp."
 
     prompt_text = (
-        f"BẠN LÀ SIÊU GIA SƯ AI THEO PHƯƠNG PHÁP MASTERY LEARNING & BLOOM TAXONOMY.\n"
-        f"Mục tiêu: Giúp học sinh làm chủ bài học: \"{target_topic}\" (Lớp {request.grade_level}).\n\n"
-        f"NHIỆM VỤ: Soạn {request.num_questions} câu hỏi luyện tập phân tầng theo thang đo Bloom (1-6).\n"
-        f"CẤU TRÚC ĐỘ KHÓ:\n"
-        f"- Bloom 1-2 (Nhận biết/Thông hiểu): Độ khó 1-4.\n"
-        f"- Bloom 3-4 (Vận dụng/Phân tích): Độ khó 5-7.\n"
-        f"- Bloom 5-6 (Đánh giá/Sáng tạo): Độ khó 8-10.\n\n"
-        f"--- NỘI DUNG SÁCH GIÁO KHOA CHUẨN (RAG) ---\n"
+        f"BẠN LÀ CHUYÊN GIA KHẢO THÍ CHIẾN LƯỢC THEO PHƯƠNG PHÁP MASTERY LEARNING & BLOOM TAXONOMY.\n"
+        f"Mục tiêu: Thiết kế bộ câu hỏi phân hóa cực tốt cho bài: \"{target_topic}\" (Lớp {request.grade_level}).\n\n"
+        f"BẮT BUỘC TUÂN THỦ TỶ LỆ PHÂN TẦNG (Với {request.num_questions} câu):\n"
+        f"1. Mức 1 & 2 (Nhận biết/Thông hiểu): Chiếm 60% (Ví dụ: 3/5 câu). Bloom: 1-2. Difficulty: 1-4.\n"
+        f"2. Mức 3 (Vận dụng): Chiếm 20% (Ví dụ: 1/5 câu). Bloom: 3. Difficulty: 5-7. Yêu cầu áp dụng công thức/tình huống.\n"
+        f"3. Mức 4 & 5 (Phân tích/Đánh giá): Chiếm 20% (Ví dụ: 1/5 câu). Bloom: 4-5. Difficulty: 8-10. Yêu cầu suy luận phức tạp.\n\n"
+        f"--- NỘI DUNG GỐC (BẮT BUỘC BÁM SÁT) ---\n"
         f"{custom_context if custom_context else lesson_content}\n"
         f"--- KẾT THÚC ---\n\n"
-        f"YÊU CẦU RIÊNG CHO MÔN {request.subject_name.upper()}:\n"
-        f"{subject_instructions}\n"
-        "ĐẢM BẢO: Câu hỏi mang tính ứng dụng cao, giải thích có tâm và truyền cảm hứng."
+        f"YÊU CẦU RIÊNG MÔN {request.subject_name.upper()}:\n"
+        f"{subject_instructions}\n\n"
+        f"LƯU Ý QUAN TRỌNG:\n"
+        f"- KHÔNG được để tất cả câu hỏi đều ở Bloom 1.\n"
+        f"- 'bloom_level' phải là số nguyên từ 1 đến 6.\n"
+        f"- 'difficulty_score' phải tương ứng với mức Bloom (Ví dụ: Bloom 4 thì Difficulty phải >= 7)."
     )
 
     try:
         # Ép mô hình trả về đúng cấu trúc QuizResponse
         structured_llm = llm.with_structured_output(QuizResponse)
-        result = await asyncio.to_thread(structured_llm.invoke, prompt_text)
         
+        # Thử gọi AI tối đa 2 lần nếu trả về None
+        result = None
+        for attempt in range(2):
+            result = await asyncio.to_thread(structured_llm.invoke, prompt_text)
+            if result and result.questions:
+                break
+            print(f"⚠️ [Quiz Gen] Attempt {attempt+1} returned None, retrying...")
+
+        if not result or not result.questions:
+            print("❌ [Quiz Gen] AI failed to generate structured output after retries.")
+            raise HTTPException(status_code=500, detail="AI failed to generate structured quiz data.")
+            
         # Sử dụng model_dump() (Pydantic v2) để đảm bảo JSON serializable
         questions_list = []
         for q in result.questions:
@@ -310,6 +323,7 @@ async def generate_quiz(request: QuizGenerateRequest):
         return {"questions": questions_list, "count": len(questions_list)}
     except Exception as e:
         print(f"❌ [Quiz Structured Error]: {e}")
+        if isinstance(e, HTTPException): raise e
         raise HTTPException(status_code=500, detail=str(e))
 
 # ─────────────────────────────────────────────────
@@ -533,10 +547,10 @@ class ExtractTocRequest(BaseModel):
 @app.post("/api/v1/extract-toc")
 async def extract_toc_endpoint(request: ExtractTocRequest):
     try:
-        data = await extract_toc_from_pdf(request.pdf_path)
-        if data is None:
+        result_data = await extract_toc_from_pdf(request.pdf_path)
+        if result_data is None:
             raise HTTPException(status_code=400, detail="Không thể trích xuất mục lục.")
-        return {"status": "success", "chapters": data}
+        return {"status": "success", **result_data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

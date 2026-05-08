@@ -1,6 +1,7 @@
 import os
 import httpx
 from django.utils import timezone
+from django.db import models
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -339,15 +340,16 @@ class ChapterTestView(APIView):
         ).prefetch_related('answers').select_related('topic')
 
         if all_q.count() < 5:
-            print(f"DEBUG: Not enough questions for chapter {chapter_id} (found {all_q.count()}). Trying fallback to other chapters...")
-            # Fallback: Lay cau hoi tu bat ky chuong nao khac cua cung mon hoc
+            print(f"DEBUG: Not enough questions for chapter {chapter_id} (found {all_q.count()}). Trying fallback to all questions of the subject...")
+            # Fallback: Lay bat ky cau hoi nao thuoc cung mon hoc (ke ca qua Quiz hoac Topic)
             all_q = Question.objects.filter(
-                topic__lesson__chapter__subject=chapter.subject
-            ).prefetch_related('answers').select_related('topic')
+                models.Q(topic__lesson__chapter__subject=chapter.subject) | 
+                models.Q(quiz__subject=chapter.subject)
+            ).distinct().prefetch_related('answers')
             
             if all_q.count() < 5:
                 return Response(
-                    {"error": "Mon hoc nay hien chua co du cau hoi de tao bai test."},
+                    {"error": f"Môn học {chapter.subject.name} hiện chưa có đủ câu hỏi (mới có {all_q.count()} câu). Đang trong quá trình nạp dữ liệu AI..."},
                     status=status.HTTP_404_NOT_FOUND
                 )
             print(f"DEBUG: Fallback successful. Found {all_q.count()} total questions in subject.")
@@ -481,7 +483,7 @@ class ChapterTestSubmitView(APIView):
                 subject=chapter.subject,
                 quiz_type='CHAPTER_TEST',
                 title=f"Kiểm tra chương: {chapter.title}",
-                passing_score=60,
+                passing_score=80,
                 chapter_coverage=[chapter.title]
             )
 
@@ -513,7 +515,7 @@ class ChapterTestSubmitView(APIView):
             "score": score,
             "correct_count": correct_count,
             "total_questions": total,
-            "passed": score >= 60,
+            "passed": score >= 80,
             "message": "AI đang phân tích và tạo lộ trình học tập cho bạn..."
         }, status=status.HTTP_201_CREATED)
 

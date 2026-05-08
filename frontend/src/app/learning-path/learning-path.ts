@@ -79,10 +79,16 @@ export class LearningPathView implements OnInit {
     this.openItem(item);
   }
 
-  goToQuizPractice() {
-    if (this.learningPath?.subject) {
-      // 0 là docId mặc định (kiểm tra tổng hợp)
-      this.router.navigate(['/quiz-practice', this.learningPath.subject, 0]);
+  goToChapterTest() {
+    if (this.learningPath?.subject && this.learningPath.chapter) {
+      this.router.navigate(['/chapter-test', this.learningPath.subject, this.learningPath.chapter]);
+    } else if (this.learningPath?.subject) {
+      this.router.navigate(['/select-chapter', this.learningPath.subject]);
     }
+  }
+
+  // Fallback cho template cũ bị cache
+  goToQuizPractice() {
+    this.goToChapterTest();
   }
 }
