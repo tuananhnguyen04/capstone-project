@@ -143,3 +143,15 @@ AI_SERVICE_URL = f"{AI_SERVICE_BASE_URL}/api/v1/extract-toc"
 
 # Google OAuth2
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+
+# ==========================================
+# CẤU HÌNH EMAIL (DÙNG CHO QUÊN MẬT KHẨU)
+# ==========================================
+
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'namanh243848@gmail.com'
+EMAIL_HOST_PASSWORD = 'hzho jzks fbey ngbf' 
+DEFAULT_FROM_EMAIL = 'EduTutor <namanh243848@gmail.com>'

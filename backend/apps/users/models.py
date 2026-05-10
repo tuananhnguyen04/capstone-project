@@ -9,6 +9,8 @@ class CustomUser(AbstractUser):
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='USER')
     full_name = models.CharField(max_length=255, blank=True)
     avatar_url = models.CharField(max_length=500, blank=True)
+    bio = models.TextField(blank=True, default='')  # Tiểu sử người dùng
+    date_of_birth = models.DateField(null=True, blank=True)  # Ngày sinh (dùng tính tuổi)
     
     # Gamification fields (Gamification 2.0 / PvP compatible)
     gems = models.IntegerField(default=0)

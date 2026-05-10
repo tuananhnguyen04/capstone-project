@@ -5,7 +5,12 @@ from django.contrib.auth import authenticate
 class CustomUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomUser
-        fields = ['id', 'username', 'email', 'full_name', 'role', 'avatar_url', 'gems', 'total_xp', 'rank', 'grade_level']
+        fields = (
+            'id', 'username', 'email', 'role', 'rank',
+            'total_xp', 'grade_level', 'avatar_url', 'full_name',
+            'bio', 'date_of_birth', 'current_streak', 'max_streak', 'gems', 'created_at'
+        )
+        read_only_fields = ('id', 'role', 'rank', 'total_xp', 'gems', 'current_streak', 'max_streak')
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
@@ -61,6 +66,16 @@ class LoginSerializer(serializers.Serializer):
 
         data['user'] = user
         return data
+
+class PasswordResetSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+class ResetPasswordConfirmSerializer(serializers.Serializer):
+    password = serializers.CharField(min_length=6, write_only=True)
+    token = serializers.CharField()
+    uidb64 = serializers.CharField()
+
+# ─── Learning Path Serializers ───────────────────────────────────────────────
 
 class LearningPathItemSerializer(serializers.ModelSerializer):
     chapter_name = serializers.CharField(source='topic.chapter.title', read_only=True)

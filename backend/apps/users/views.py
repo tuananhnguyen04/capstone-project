@@ -8,9 +8,17 @@ from django.utils import timezone
 from apps.quiz.models import QuizSubmission
 from apps.subjects.models import Subject
 from .models import LearningPath, LearningPathItem, LearningProgress
-from .serializers import RegisterSerializer, LoginSerializer, CustomUserSerializer, LearningPathSerializer
+from .serializers import (
+    RegisterSerializer, LoginSerializer, CustomUserSerializer, 
+    LearningPathSerializer, PasswordResetSerializer, ResetPasswordConfirmSerializer
+)
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_bytes, force_str
+from django.core.mail import send_mail
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 import os
 from django.conf import settings
 from google.oauth2 import id_token
@@ -104,11 +112,142 @@ class GoogleLoginView(generics.GenericAPIView):
         except Exception as e:
             return Response({"error": f"Lỗi hệ thống khi đăng nhập Google: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+class ForgotPasswordView(generics.GenericAPIView):
+    serializer_class = PasswordResetSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email']
+        User = get_user_model()
+        user = User.objects.filter(email=email).first()
+
+        if user:
+            token = default_token_generator.make_token(user)
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            # Thay đổi URL này thành URL frontend của bạn
+            reset_url = f"http://localhost:4200/reset-password?uid={uid}&token={token}"
+            
+            subject = "Đặt lại mật khẩu cho EduTutor"
+            message = f"Xin chào {user.username},\n\nBạn đã yêu cầu đặt lại mật khẩu. Vui lòng nhấp vào liên kết dưới đây để thực hiện:\n{reset_url}\n\nNếu bạn không yêu cầu điều này, vui lòng bỏ qua email này."
+            
+            send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email])
+            
+        return Response({"message": "Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu."}, status=status.HTTP_200_OK)
+
+class ResetPasswordView(generics.GenericAPIView):
+    serializer_class = ResetPasswordConfirmSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        uidb64 = serializer.validated_data['uidb64']
+        token = serializer.validated_data['token']
+        password = serializer.validated_data['password']
+        
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            User = get_user_model()
+            user = User.objects.get(pk=uid)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            user = None
+            
+        if user is not None and default_token_generator.check_token(user, token):
+            user.set_password(password)
+            user.save()
+            return Response({"message": "Đặt lại mật khẩu thành công!"}, status=status.HTTP_200_OK)
+        else:
+            return Response({"error": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."}, status=status.HTTP_400_BAD_REQUEST)
+
 class UserRoleView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = CustomUserSerializer
     def get_object(self):
         return self.request.user
+
+class UpdateProfileView(APIView):
+    """API cập nhật hồ sơ người dùng đầy đủ"""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request):
+        user = request.user
+        data = request.data
+        errors = {}
+
+        # Họ và tên
+        if 'full_name' in data:
+            user.full_name = data['full_name']
+            parts = str(data['full_name']).strip().split(' ', 1)
+            user.last_name = parts[0]
+            user.first_name = parts[1] if len(parts) > 1 else ''
+
+        # Username (kiểm tra trùng)
+        if 'username' in data and data['username'] != user.username:
+            User = get_user_model()
+            if User.objects.filter(username=data['username']).exclude(pk=user.pk).exists():
+                errors['username'] = 'Tên đăng nhập này đã tồn tại.'
+            else:
+                user.username = data['username']
+
+        # Email (kiểm tra trùng)
+        if 'email' in data and data['email'] != user.email:
+            User = get_user_model()
+            if User.objects.filter(email=data['email']).exclude(pk=user.pk).exists():
+                errors['email'] = 'Email này đã được sử dụng.'
+            else:
+                user.email = data['email']
+
+        if errors:
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+        # Các trường khác
+        if 'avatar_url' in data:
+            user.avatar_url = data['avatar_url']
+        if 'bio' in data:
+            user.bio = data['bio']
+        if 'date_of_birth' in data:
+            user.date_of_birth = data['date_of_birth'] or None
+        if 'grade_level' in data:
+            try:
+                user.grade_level = int(data['grade_level'])
+            except (ValueError, TypeError):
+                pass
+
+        user.save()
+        return Response(CustomUserSerializer(user).data, status=status.HTTP_200_OK)
+
+class PublicProfileView(APIView):
+    """API xem profile công khai theo username"""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, username):
+        User = get_user_model()
+        user = User.objects.filter(username=username).first()
+        if not user:
+            return Response({'error': 'Người dùng không tồn tại'}, status=status.HTTP_404_NOT_FOUND)
+        serializer = CustomUserSerializer(user)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+class LogoutView(APIView):
+    """Blacklist refresh token khi đăng xuất"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        refresh_token = request.data.get('refresh_token')
+        if refresh_token:
+            try:
+                token = RefreshToken(refresh_token)
+                token.blacklist()
+            except TokenError:
+                pass  # Token đã hết hạn hoặc không hợp lệ, vẫn cho logout
+        return Response({'message': 'Đăng xuất thành công'}, status=status.HTTP_200_OK)
+
 
 class UserProgressView(generics.GenericAPIView):
     permission_classes = [AllowAny]
