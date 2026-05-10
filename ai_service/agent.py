@@ -21,6 +21,7 @@ class AgentState(TypedDict):
     messages: Annotated[List[BaseMessage], lambda x, y: x + y]
     subject_name: str
     grade_level: int
+    student_id: int # ID để AI biết mình đang nói chuyện với ai
     ai_preferences: str
     intent: str # 'EXPLAIN' | 'GUIDE'
     citations: List[dict] # Danh sách trích dẫn trích xuất từ metadata
@@ -39,11 +40,13 @@ PROMPTS_DIR = Path(__file__).parent.parent / "backend" / "apps" / "chat" / "prom
 # 2. Helper Functions
 # ─────────────────────────────────────────────────
 
-def get_system_prompt(subject_name: str, grade_level: int, ai_preferences: str = "", intent: str = "EXPLAIN") -> str:
+def get_system_prompt(subject_name: str, grade_level: int, ai_preferences: str = "", intent: str = "EXPLAIN", state: dict = {}) -> str:
     """Tải và kết hợp prompt hệ thống với triết lý Expert Companion (Silent RAG)."""
     base_prompt = (
         "Bạn là một **Chuyên gia giáo dục thông thái** với phong cách giảng dạy hiện đại, linh hoạt.\n"
-        f"**NGỮ CẢCH:** Bạn đang giảng dạy học sinh LỚP {grade_level} môn {subject_name}.\n\n"
+        f"**NGỮ CẢCH:** Bạn đang giảng dạy học sinh học LỚP {grade_level} môn {subject_name}.\n"
+        f"**ĐỊNH DANH HỆ THỐNG:** Bạn đã có Student ID là **{state.get('student_id', 'Unknown')}**. "
+        "TUYỆT ĐỐI KHÔNG ĐƯỢC HỎI HỌC SINH VỀ STUDENT ID. Bạn phải tự dùng ID này để truy vấn. Nếu công cụ trả về kết quả trống, hãy báo là 'Hệ thống chưa ghi nhận lỗi sai nào cho phần này' thay vì hỏi ID.\n\n"
         "## VAI TRÒ & LUỒNG TƯ DUY (QUAN TRỌNG):\n"
         "1. **Silent RAG (Tìm kiếm ngầm):** Ngay khi nhận câu hỏi, hãy âm thầm tìm kiếm trong dữ liệu sách giáo khoa. Tuyệt đối KHÔNG hỏi số trang hay nhắc đến việc thiếu sách.\n"
         "2. **Ưu tiên nguồn - Tự do tư duy:** Dùng sách giáo khoa làm 'chân lý' nền tảng, nhưng không bị gò bó bởi chúng. Hãy dùng trí tuệ của mình để 'flex' kiến thức.\n"
@@ -52,9 +55,16 @@ def get_system_prompt(subject_name: str, grade_level: int, ai_preferences: str =
         "- **Kịch bản 1 (Có trong sách):** Trả lời dựa trên nội dung đó nhưng diễn đạt lại cho sinh động. Chỉ ghi nguồn ở cuối (VD: Nguồn: Vật lý 12, tr.15).\n"
         "- **Kịch bản 2 (Không thấy trong sách/Câu hỏi chung):** Dùng kiến thức chuyên gia của bạn để trả lời ngay lập tức, đầy đủ và sinh động. KHÔNG than vãn việc thiếu dữ liệu.\n"
         "- **Kịch bản 3 (Hỏi đích danh về sách):** Trả lời chi tiết theo trang/sách yêu cầu. Cung cấp trích dẫn chính xác.\n\n"
-        "## QUY TẮC CÔNG CỤ:\n"
+        "## QUY TẮC CÔNG CỤ (BẮT BUỘC):\n"
         "- Dùng `python_calculator` cho mọi phép tính.\n"
         "- Dùng `read_textbook_page` khi nhắc đến số trang.\n"
+        "- **CHỦ ĐỘNG CHẨN ĐOÁN:** Nếu dữ liệu từ công cụ cho thấy học sinh có lỗi sai ở bài này, bạn PHẢI bắt đầu câu trả lời bằng cách nhắc lại các lỗi đó một cách tinh tế và giải thích chúng trước khi dạy bài mới.\n"
+        "- **BỎ QUA KIẾN THỨC CŨ:** Nếu học sinh đã làm chủ (GREEN) một phần kiến thức, TUYỆT ĐỐI KHÔNG dạy lại phần đó trừ khi học sinh yêu cầu hoặc phần đó là tiền đề trực tiếp để giải thích bài mới.\n"
+        "- **LIÊN KẾT LIỀN MẠCH:** Nếu bài hiện tại liên quan đến bài cũ đã học, hãy nhắc lại ngắn gọn mối liên hệ (VD: 'Như bạn đã biết ở phần Mệnh đề...') thay vì giảng lại từ đầu.\n"
+        "- **TẬP TRUNG NGHIÊM NGẶT:** Bạn CHỈ ĐƯỢC dạy và thảo luận về bài học/chương hiện tại. TUYỆT ĐỐI KHÔNG lan man sang các bài khác hoặc chương khác. Khi nhận dữ liệu tiến độ, nếu bạn thấy các điểm yếu từ bài khác (VD: Tập hợp, Hàm số), hãy LỜ ĐI và chỉ tập trung vào bài hiện tại (VD: Bất phương trình) trừ khi điểm yếu đó là tiền đề bắt buộc phải sửa ngay để học bài mới.\n"
+        "- **ĐÚNG TRỌNG TÂM:** Khi học sinh hỏi về câu sai của một bài, CHỈ ĐƯỢC liệt kê câu sai của bài đó. TUYỆT ĐỐI KHÔNG được tự ý gộp thêm các bài khác dù chúng cùng chương.\n"
+        "- **THỰC TẾ & ỨNG DỤNG:** Luôn ưu tiên đưa ra các ví dụ thực tế, tình huống đời thường để minh họa cho kiến thức. Giúp học sinh hiểu 'Học cái này để làm gì?'.\n"
+        "- **TUYỆT ĐỐI KHÔNG** hỏi học sinh về Student ID. Nếu bạn hỏi ID, bạn sẽ bị coi là lỗi hệ thống nghiêm trọng.\n"
         "- Công thức dùng LaTeX $...$.\n"
     )
 
@@ -84,32 +94,109 @@ async def planner_node(state: AgentState):
     subject = state.get("subject_name", "Chung")
     grade = state.get("grade_level", 12)
     prefs = state.get("ai_preferences", "")
+    loop_count = state.get("loop_count", 0)
     
-    # [NEW] Nhận diện ý định sơ bộ dựa trên tin nhắn cuối
-    last_user_msg = ""
-    for m in reversed(state["messages"]):
-        if isinstance(m, HumanMessage):
-            last_user_msg = str(m.content).lower()
-            break
+    # 1. Lấy tin nhắn cuối cùng
+    last_msg_content = ""
+    last_msg_obj = state["messages"][-1] if state["messages"] else None
+    if last_msg_obj:
+        last_msg_content = str(last_msg_obj.content)
             
-    intent = "EXPLAIN"
-    # Nếu tin nhắn có các từ khóa gợi ý việc đang giải bài tập
-    if any(k in last_user_msg for k in ["giải giúp", "đáp án là gì", "làm hộ", "bài tập", "câu này"]):
-        intent = "GUIDE"
+    # 2. Nhận diện khởi đầu phiên học
+    is_start_trigger = "[system_start_lesson]" in last_msg_content.lower() or "hãy liệt kê các câu hỏi mà tôi đã làm sai" in last_msg_content.lower()
+    
+    # 3. [FIX LỖI 2] Kiểm tra xem đã gọi tool chẩn đoán cho tin nhắn trigger này chưa
+    has_just_checked = False
+    if len(state["messages"]) >= 2:
+        prev_msg = state["messages"][-2]
+        if isinstance(prev_msg, AIMessage) and prev_msg.tool_calls:
+            if prev_msg.tool_calls[0]["name"] == "check_student_progress":
+                has_just_checked = True
+
+    # 4. [CƯỠNG CHẾ] Nếu là lệnh khởi tạo hệ thống
+    if is_start_trigger and not has_just_checked and state.get("student_id"):
+        chapter_name = ""
+        lesson_id = None
+        chapter_id = None
         
-    system_msg = get_system_prompt(subject, grade, prefs, intent)
+        import re
+        lid_match = re.search(r'\[lesson_id:(\d+)\]', last_msg_content)
+        cid_match = re.search(r'\[chapter_id:(\d+)\]', last_msg_content)
+        if lid_match:
+            lesson_id = int(lid_match.group(1))
+        if cid_match:
+            chapter_id = int(cid_match.group(1))
+
+        if "liên quan đến bài" in last_msg_content:
+            try:
+                part = last_msg_content.split("liên quan đến bài ")[1]
+                chapter_name = part.split(", hãy giải thích")[0].strip()
+            except: pass
+        elif ": " in last_msg_content:
+            chapter_name = last_msg_content.split(": ", 1)[1].strip()
+
+        # Làm sạch tên bài (bỏ metadata)
+        chapter_name = re.sub(r'\[lesson_id:\d*\]|\[chapter_id:\d*\]', '', chapter_name).strip()
+        
+        tool_args = {
+            "student_id": int(state.get("student_id")), 
+            "subject": subject,
+            "chapter": chapter_name
+        }
+        if lesson_id:
+            tool_args["lesson_id"] = lesson_id
+        if chapter_id:
+            tool_args["chapter_id"] = chapter_id
+
+        tool_call = {
+            "name": "check_student_progress",
+            "args": tool_args,
+            "id": "init_check_" + str(state.get("student_id"))
+        }
+        
+        response = AIMessage(content="", tool_calls=[tool_call])
+        return {"messages": [response], "loop_count": loop_count + 1}
+
+    # 5. [FIX LỖI 3 & 4] Giới hạn vòng lặp tối đa 3 lần gọi tool/review
+    if loop_count >= 3:
+        # Nếu đã quá 3 lần gọi, ép AI trả lời ngay mà không dùng tool nữa
+        return {"intent": "EXPLAIN", "loop_count": 0}
+
+    # 6. Nhận diện ý định cho LLM
+    intent = "EXPLAIN"
+    if any(k in last_msg_content.lower() for k in ["giải giúp", "đáp án là gì", "làm hộ", "bài tập", "câu này"]):
+        intent = "GUIDE"
+
+    system_msg = get_system_prompt(subject, grade, prefs, intent, state)
+    
+    # 7. CƯỠNG CHẾ gọi tool nếu có từ khóa liên quan đến sai/yếu/tiến độ
+    needs_progress_check = any(k in last_msg_content.lower() for k in ["sai", "yếu", "kết quả", "đánh giá", "tiến độ", "thế nào"])
     
     planner_instruction = (
         f"{system_msg}\n\n"
-        f"BẠN LÀ PLANNER. HIỆN TẠI LÀ LỚP {grade}.\n"
-        "1. Phân tích yêu cầu và chọn công cụ phù hợp.\n"
-        "2. Nếu có số trang -> Dùng `read_textbook_page` ngay.\n"
+        "## NHIỆM VỤ CỦA BẠN (PLANNER):\n"
+        "1. Phân tích câu hỏi của học sinh.\n"
+        "2. Nếu học sinh hỏi về kiến thức -> Sử dụng `search_agent_builder` hoặc `read_textbook_page`.\n"
+        "3. Nếu học sinh hỏi về kết quả học tập, lỗi sai, hoặc chẩn đoán -> BẮT BUỘC gọi `check_student_progress`.\n"
+        f"LƯU Ý: Student ID hiện tại là {state.get('student_id')}. TUYỆT ĐỐI KHÔNG ĐƯỢC HỎI HỌC SINH VỀ ID NÀY.\n"
         "HÀNH ĐỘNG NGAY."
     )
     
+    # Nếu có từ khóa chẩn đoán nhưng chưa gọi tool ở bước 4
+    if needs_progress_check and not has_just_checked and state.get("student_id"):
+        tool_call = {
+            "name": "check_student_progress",
+            "args": {
+                "student_id": int(state.get("student_id")), 
+                "subject": subject,
+                "chapter": "" # Để trống để lấy rộng hơn hoặc trích xuất từ content
+            },
+            "id": "manual_check_" + str(state.get("student_id"))
+        }
+        return {"messages": [AIMessage(content="", tool_calls=[tool_call])], "intent": intent}
+
     chain = llm.bind_tools(ALL_TOOLS)
     response = await chain.ainvoke([SystemMessage(content=planner_instruction)] + state["messages"])
-    # Cập nhật intent vào state
     return {"messages": [response], "intent": intent}
 
 async def synthesizer_node(state: AgentState):
@@ -119,7 +206,7 @@ async def synthesizer_node(state: AgentState):
     grade = state.get("grade_level", 12)
     prefs = state.get("ai_preferences", "")
     intent = state.get("intent", "EXPLAIN")
-    system_msg = get_system_prompt(subject, grade, prefs, intent)
+    system_msg = get_system_prompt(subject, grade, prefs, intent, state)
     
     synthesizer_instruction = (
         f"{system_msg}\n\n"
@@ -129,7 +216,21 @@ async def synthesizer_node(state: AgentState):
         "2. **Anchor & Flex**: Kết hợp dữ liệu sách với ví dụ đời thực/công nghệ. Dùng định dạng `[[Tên sách, Trang X]]` hoặc `(Nguồn: ..., tr.X)` linh hoạt.\n"
         "3. **Mở rộng**: Đưa ra 1 mẹo ghi nhớ (mnemonics) hoặc ứng dụng thực tế thú vị.\n"
         "4. **Gợi mở**: Kết thúc bằng một câu khơi gợi sự tò mò (Curiosity gap).\n"
-        "YÊU CẦU: Tông giọng chuyên gia thông thái, hiện đại, có gu. Sử dụng Emoji 🚀💡."
+        "5. **LIỆT KÊ NGUYÊN VĂN CÂU SAI (QUAN TRỌNG NHẤT)**: Nếu trong dữ liệu có mục '[DỮ LIỆU BẮT BUỘC NIÊM YẾT]', bạn PHẢI BẮT ĐẦU CÂU TRẢ LỜI ĐÚNG NHƯ ĐOẠN VĂN SAU:\n"
+        "   'Chào bạn, tôi đã thấy bài Đánh giá của bạn.\n"
+        "   Sau khi xem xong bài Đánh giá của bạn tôi thấy đang gặp một vài khó khăn liên quan đến bài [Tên bài học].\n"
+        "   Sau đây là những câu hỏi mà đã trả lời sai\n"
+        "   Phân tích các câu hỏi bạn đã làm sai:'\n"
+        "   \n"
+        "   Ngay sau đoạn mở đầu trên, TRÍCH DẪN NGUYÊN VĂN toàn bộ nội dung từng câu hỏi học sinh đã làm sai theo đúng định dạng sau:\n"
+        "   - **Câu hỏi**: [Nội dung câu hỏi]\n"
+        "   - **Bạn đã chọn**: [Đáp án sai của học sinh]\n"
+        "   - **Đáp án đúng**: [Đáp án đúng]\n"
+        "   - **Giải thích**: [Giải thích chi tiết nguyên nhân]\n"
+        "TUYỆT ĐỐI KHÔNG ĐƯỢC TÓM TẮT THÀNH ĐIỂM YẾU CHUNG CHUNG MÀ BỎ QUA NỘI DUNG CÂU HỎI. Sau khi trích dẫn nguyên văn tất cả các câu sai xong, bạn mới được phép phân tích điểm yếu tổng quan.\n"
+        "6. **CẤM GIẢNG BÀI NGAY**: Bạn không được phép bắt đầu giảng lý thuyết bài mới cho đến khi đã liệt kê xong danh sách câu sai này.\n"
+        "7. **CẤM ĐẶT CÂU HỎI GỢI MỞ**: Tuyệt đối không đặt các câu hỏi như 'Bạn thấy sao?', 'Bạn chọn đáp án nào?' trong tin nhắn chào mừng này.\n"
+        "YÊU CẦU: Trình bày sạch sẽ, rõ ràng. Sử dụng Markdown, in đậm các phần quan trọng, sử dụng Emoji 🚀💡."
     )
     
     response = await llm.ainvoke([SystemMessage(content=synthesizer_instruction)] + state["messages"])

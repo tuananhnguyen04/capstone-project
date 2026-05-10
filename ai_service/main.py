@@ -76,6 +76,7 @@ class ChatRequest(BaseModel):
     subject_name: str = "Chung" # Thêm để AI biết đang học môn nào
     subject_id: int = None
     grade_level: int = 10
+    student_id: int = None # Thêm ID học sinh để AI truy vấn tiến độ
     image_data: str = None # Base64 data URL
 
 def _format_sse(data: dict) -> str:
@@ -98,6 +99,8 @@ async def chat_endpoint(request: ChatRequest):
             config = {"configurable": {"thread_id": thread_id}}
 
             from langchain_core.messages import HumanMessage, AIMessage
+            
+            print(f"🚀 [Chat] User: {request.student_id}, Subject: {request.subject_name}, Msg: {request.message[:50]}...")
             
             # Khôi phục toàn bộ lịch sử từ frontend truyền lên (không phụ thuộc vào RAM)
             messages_list = []
@@ -124,7 +127,8 @@ async def chat_endpoint(request: ChatRequest):
                 {
                     "messages": messages_list, 
                     "subject_name": request.subject_name,
-                    "grade_level": request.grade_level,  # TRUYỀN THÊM THÔNG TIN LỚP
+                    "grade_level": request.grade_level,
+                    "student_id": request.student_id,  # TRUYỀN ID HỌC SINH VÀO GRAPH
                     "ai_preferences": request.ai_preferences
                 },
                 config=config,
@@ -232,9 +236,16 @@ async def generate_quiz(request: QuizGenerateRequest):
                     page_end = int(page_match.group(2)) if (page_match and len(page_match.groups()) > 1) else page_start + 2
                     
                     media_path = Path("/app/media/books/pdfs")
-                    prefix_map = {"toán": "Toan", "vật lý": "Ly", "hóa học": "Hoa", "địa lý": "Dia", "lịch sử": "Su", "gdcd": "GDCD"}
+                    prefix_map = {
+                        "toán": "Toan", "vật lý": "Ly", "hóa học": "Hoa", 
+                        "địa lý": "Dia", "lịch sử": "Su", "giáo dục công dân": "GDCD", "gdcd": "GDCD"
+                    }
                     sub_name = (request.subject_name or "Toán").lower()
-                    prefix = prefix_map.get(sub_name, "Toan")
+                    prefix = "Toan" # Default
+                    for key, val in prefix_map.items():
+                        if key in sub_name:
+                            prefix = val
+                            break
                     
                     matches = list(media_path.glob(f"{prefix}_{request.grade_level}*.pdf"))
                     if matches:

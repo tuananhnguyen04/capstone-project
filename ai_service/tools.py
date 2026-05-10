@@ -65,15 +65,64 @@ def search_agent_builder(query: str) -> str:
         return f"Hiện không thể tra cứu: {e}"
 
 @tool
-async def check_student_progress(student_id: int, subject: str = "") -> str:
-    """Lấy thông tin tiến độ học tập của học sinh."""
+async def check_student_progress(student_id: int, subject: str = "", chapter: str = "", lesson_id: int = None, chapter_id: int = None) -> str:
+    """Lấy thông tin tiến độ học tập, điểm yếu và chẩn đoán năng lực của học sinh. 
+    Truyền lesson_id (ID bài học) để lọc chính xác câu sai của bài đó. Truyền chapter_id để lọc theo chương."""
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(f"{DJANGO_BACKEND_URL}/api/users/progress", params={"student_id": student_id, "subject": subject})
+            params = {"student_id": student_id, "subject": subject}
+            if chapter: params["chapter"] = chapter
+            # Ưu tiên lọc theo ID (đầu vào chính xác nhất)
+            if lesson_id: params["lesson_id"] = lesson_id
+            if chapter_id: params["chapter_id"] = chapter_id
+            response = await client.get(f"{DJANGO_BACKEND_URL}/api/users/progress", params=params)
             data = response.json()
             progress = data.get("progress", {})
-            return f"Tiến độ: {progress.get('total_quizzes', 0)} bài, điểm TB: {progress.get('average_score', 0):.1f}"
-    except: return "Chưa thể lấy dữ liệu tiến độ."
+            
+            # Xây dựng báo cáo chi tiết cho AI
+            summary = [
+                f"--- BÁO CÁO TIẾN ĐỘ HỌC SINH (ID: {student_id}) ---",
+                f"Môn học: {subject if subject else 'Tất cả'}",
+                f"Điểm trung bình: {progress.get('average_score', 0):.1f}",
+                f"Tổng số bài đã làm: {progress.get('total_quizzes', 0)}",
+                f"Chiến lược học tập: {progress.get('learning_strategy', 'N/A')}",
+            ]
+            
+            if progress.get('ai_diagnostic'):
+                summary.append(f"Chẩn đoán từ AI: {progress['ai_diagnostic']}")
+            
+            weak_topics = progress.get('weak_topics', [])
+            if weak_topics:
+                summary.append("\nCÁC PHẦN KIẾN THỨC YẾU/CẦN CẢI THIỆN:")
+                for topic in weak_topics:
+                    level = topic.get('level', 'N/A')
+                    errors = ", ".join(topic.get('errors', []))
+                    summary.append(f"- {topic['title']} ({level}): {errors if errors else 'Cần học lại nền tảng'}")
+            
+            mastered_topics = progress.get('mastered_topics', [])
+            if mastered_topics:
+                summary.append("\nCÁC PHẦN ĐÃ LÀM CHỦ (GREEN):")
+                summary.append(", ".join(mastered_topics))
+                
+            wrong_history = progress.get('recent_wrong_answers', [])
+            if wrong_history:
+                summary.append("\n[DỮ LIỆU BẮT BUỘC NIÊM YẾT - KHÔNG ĐƯỢC TÓM TẮT]")
+                summary.append("Dưới đây là danh sách chi tiết các câu hỏi học sinh đã làm sai. Bạn PHẢI liệt kê nguyên văn các câu này:")
+                for i, item in enumerate(wrong_history, 1):
+                    summary.append(f"CÂU SAI #{i}:")
+                    summary.append(f"- Chương: {item.get('chapter', 'Chung')}")
+                    summary.append(f"- Câu hỏi: {item['question']}")
+                    summary.append(f"- Học sinh chọn: {item['user_answer']}")
+                    summary.append(f"- Đáp án đúng: {item['correct_answer']}")
+                    summary.append(f"- Giải thích: {item['explanation']}")
+                    summary.append("---")
+            else:
+                if not weak_topics:
+                    summary.append("\nChưa ghi nhận điểm yếu cụ thể hoặc học sinh đã làm chủ kiến thức.")
+                
+            return "\n".join(summary)
+    except Exception as e: 
+        return f"Hiện không thể truy cập dữ liệu tiến độ: {str(e)}"
 
 @tool
 def generate_quick_quiz(topic: str, num_questions: int = 3) -> str:
@@ -92,7 +141,7 @@ def python_calculator(code: str) -> str:
         return f"Error: {str(e)}"
 
 @tool
-async def read_textbook_page(page_number: int, subject: str = "Ly", grade_level: int = 12) -> str:
+async def read_textbook_page(page_number: int, subject: str = "Toán", grade_level: int = 10) -> str:
     """Đọc và phân tích một trang cụ thể trong sách giáo khoa."""
     # Tự động tìm đường dẫn media
     base_dir = Path(__file__).parent.parent
@@ -101,8 +150,15 @@ async def read_textbook_page(page_number: int, subject: str = "Ly", grade_level:
         media_path = Path("/app/media/books/pdfs")
     
     from pdf_extractor import extract_pages_content
-    prefix_map = {"toán": "Toan", "vật lý": "Ly", "hóa học": "Hoa", "địa lý": "Dia", "lịch sử": "Su", "gdcd": "GDCD"}
-    prefix = prefix_map.get(subject.lower(), "Ly")
+    prefix_map = {
+        "toán": "Toan", "vật lý": "Ly", "hóa học": "Hoa", 
+        "địa lý": "Dia", "lịch sử": "Su", "giáo dục công dân": "GDCD", "gdcd": "GDCD"
+    }
+    prefix = "Toan"
+    for key, val in prefix_map.items():
+        if key in subject.lower():
+            prefix = val
+            break
     
     # 1. Lọc đúng sách theo Lớp học
     search_pattern = f"{prefix}_{grade_level}*.pdf"

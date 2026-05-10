@@ -24,6 +24,7 @@ export interface LearningPathItem {
   id: number;
   item_type: 'LESSON' | 'QUIZ' | 'TOPIC';
   lesson: any; 
+  lesson_id?: number;
   lesson_title?: string;
   topic: any;
   quiz: any;   

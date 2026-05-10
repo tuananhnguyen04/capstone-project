@@ -1,0 +1,87 @@
+{
+  "progress": {
+    "average_score": 20.835,
+    "total_quizzes": 2,
+    "learning_strategy": "foundation",
+    "ai_diagnostic": "Bạn đã hoàn thành bài đánh giá đầu vào với số điểm chưa cao, cho thấy một số kiến thức nền tảng cần được củng cố. Đừng lo lắng, chúng ta sẽ cùng nhau xây dựng lại kiến thức vững chắc và tiến bộ hơn nữa nhé!",
+    "weak_topics": [
+      {
+        "title": "Bài 1. Mệnh đề",
+        "level": "RED",
+        "errors": []
+      },
+      {
+        "title": "Bài 2. Tập hợp",
+        "level": "RED",
+        "errors": []
+      },
+      {
+        "title": "Bài 3. Các phép toán trên tập hợp",
+        "level": "RED",
+        "errors": []
+      }
+    ],
+    "recent_wrong_answers": [
+      {
+        "question": "Trong một lớp học có 40 học sinh. Khi hỏi về sở thích học Toán và Văn, có 25 học sinh thích học Toán, 20 học sinh thích học Văn và 5 học sinh không thích học môn nào trong hai môn này. Hỏi có bao nhiêu học sinh thích học cả hai môn Toán và Văn?",
+        "user_answer": "20",
+        "correct_answer": "10",
+        "explanation": "Gọi S là tập hợp tất cả học sinh trong lớp. Ta có $|S| = 40$.\nGọi A là tập hợp học sinh thích môn Toán, $|A| = 25$.\n Gọi B là tập hợp học sinh thích môn Văn, $|B| = 20$.\n Số học sinh thích cả hai môn là $|A \\cap B|$.\n Số học sinh không thích môn nào là $|S| - |A \\cup B|$.\n Ta có công thức: $|A \\cup B| = |A| + |B| - |A \\cap B|$.\n Theo đề bài, số học sinh không thích môn nào là 5. Vậy $|S| - |A \\cup B| = 5$.\n Suy ra $|A \\cup B| = |S| - 5 = 40 - 5 = 35$.\n Thay vào công thức trên: $35 = 25 + 20 - |A \\cap B|$.\n $35 = 45 - |A \\cap B|$.\n $|A \\cap B| = 45 - 35 = 10$.\n Vậy có 10 học sinh thích cả hai môn Toán và Văn."
+      },
+      {
+        "question": "Cho tập hợp A = {x | x là số tự nhiên và $1 \\le x \\le 5$}. Tìm số phần tử của tập hợp A.",
+        "user_answer": "3",
+        "correct_answer": "5",
+        "explanation": "Tập hợp A = {1, 2, 3, 4, 5}. Số phần tử của tập hợp A là 5."
+      },
+      {
+        "question": "Cho $A = \\{x \\in \\mathbb{N} | x \\le 5\\}$ và $B = \\{x \\in \\mathbb{N} | x \\text{ là số nguyên tố}\\}$. Tìm tập hợp $A \\cap B$.",
+        "user_answer": "{1, 2, 3}",
+        "correct_answer": "{2, 3, 5}",
+        "explanation": "Ta có $A = \\{x \\in \\mathbb{N} | x \\le 5\\}$ và $B = \\{x \\in \\mathbb{N} | x \\text{ là số nguyên tố}\\}$.\n$A = \\{1, 2, 3, 4, 5\\}$.\n$B = \\{2, 3, 5, 7, 11, ...\\}$.\n$A \\cap B = \\{x | x \\in A \\text{ và } x \\in B\\}$.\nVậy $A \\cap B = \\{2, 3, 5\\}$.\nSố phần tử của $A \\cap B$ là 3."
+      },
+      {
+        "question": "Cho hai tập hợp A = {1, 2, 3, 4, 5} và B = {3, 4, 5, 6, 7}. Tìm tập hợp A ∩ B.",
+        "user_answer": "{6, 7}",
+        "correct_answer": "{3, 4, 5}",
+        "explanation": "Tập hợp A = {1, 2, 3, 4, 5}, Tập hợp B = {3, 4, 5, 6, 7}. Giao của hai tập hợp A và B là tập hợp chứa các phần tử thuộc cả A và B. Do đó, A ∩ B = {3, 4, 5}."
+      },
+      {
+        "question": "Mệnh đề sau đây đúng hay sai: \"Số 10 là số chẵn\"?",
+        "user_answer": "Vừa đúng vừa sai",
+        "correct_answer": "Đúng",
+        "explanation": "Mệnh đề P: \"Số 10 là số chẵn\" là một mệnh đề đúng vì 10 chia hết cho 2."
+      },
+      {
+        "question": "Tập xác định của hàm số bậc nhất y = 2x + 1 là gì?",
+        "user_answer": "Tập xác định là R \\ {0}",
+        "correct_answer": "Tập xác định là R",
+        "explanation": "Hàm số y = ax + b có tập xác định là R."
+      },
+      {
+        "question": "Tìm tọa độ giao điểm của hai đồ thị hàm số $y = x^2 - 1$ và $y = x + 1$.",
+        "user_answer": "(2, 3) và (1, 2)",
+        "correct_answer": "(2, 3) và (-1, 0)",
+        "explanation": "Để tìm giao điểm của hai đồ thị hàm số, ta cho hai hàm số bằng nhau: $x^2 - 1 = x + 1$. Chuyển vế: $x^2 - x - 2 = 0$. Ta có delta = $(-1)^2 - 4(1)(-2) = 1 + 8 = 9$. Căn delta là 3. Nghiệm là $x = \\frac{1 \\pm 3}{2}$. Vậy $x_1 = 2$ và $x_2 = -1$. Thay vào $y = x + 1$, ta có $y_1 = 2 + 1 = 3$ và $y_2 = -1 + 1 = 0$. Giao điểm là (2, 3) và (-1, 0)."
+      },
+      {
+        "question": "Xét hàm số $y = \\frac{1}{x}$. Mệnh đề nào sau đây đúng?",
+        "user_answer": "Đồng biến trên từng khoảng xác định",
+        "correct_answer": "Nghịch biến trên từng khoảng xác định",
+        "explanation": "Hàm số $y = \\frac{1}{x}$ có tập xác định là $R \\setminus \\{0\\}$. Khi $x$ tiến về dương vô cùng, $y$ tiến về 0. Khi $x$ tiến về âm vô cùng, $y$ tiến về 0. Khi $x$ tiến về 0 từ phía dương, $y$ tiến về dương vô cùng. Khi $x$ tiến về 0 từ phía âm, $y$ tiến về âm vô cùng. Đồ thị hàm số nằm ở góc phần tư thứ nhất và thứ ba. Hàm số nghịch biến trên $(-\\infty, 0)$ và $(0, +\\infty)$."
+      },
+      {
+        "question": "Cho hệ bất phương trình sau:\n$$ \\begin{cases} x + y \\le 6 \\\\ x - 2y \\ge 0 \\end{cases} $$\nTìm giá trị lớn nhất của biểu thức $f(x,y) = x+2y$ trên miền nghiệm của hệ bất phương trình đã cho.",
+        "user_answer": "6",
+        "correct_answer": "8",
+        "explanation": "Cho hệ bất phương trình:\n$$ \\begin{cases} x + y \\le 6 \\quad (1) \\\\ x - 2y \\ge 0 \\quad (2) \\end{cases} $$\nMiền nghiệm của hệ bất phương trình là giao của hai miền nghiệm của từng bất phương trình.\nMiền nghiệm của (1) là nửa mặt phẳng bờ $x+y=6$ chứa gốc tọa độ $(0,0)$.\nMiền nghiệm của (2) là nửa mặt phẳng bờ $x-2y=0$ chứa điểm $(1,0)$ (vì $1-2(0)=1 \\ge 0$).\n\nCác đỉnh của miền nghiệm là giao điểm của các đường thẳng biên:\n- Giao của $x+y=6$ và $x-2y=0$: Thay $x=2y$ vào $x+y=6$, ta được $2y+y=6 \\implies 3y=6 \\implies y=2$. Suy ra $x=4$. Điểm là $A(4,2)$.\n- Giao của $x+y=6$ và $y=0$: $x=6$. Điểm là $B(6,0)$.\n- Giao của $x-2y=0$ và $y=0$: $x=0$. Điểm là $O(0,0)$.\n\nMiền nghiệm là tam giác $OAB$ với các đỉnh $O(0,0)$, $B(6,0)$, $A(4,2)$.\n\nCâu hỏi yêu cầu tìm giá trị lớn nhất của biểu thức $f(x,y) = x+2y$ trên miền nghiệm này.\nVì miền nghiệm là một đa giác lồi, giá trị lớn nhất của hàm tuyến tính $f(x,y)$ sẽ đạt tại một trong các đỉnh của đa giác.\nTa tính giá trị của $f(x,y)$ tại các đỉnh:\n- Tại $O(0,0)$: $f(0,0) = 0 + 2(0) = 0$.\n- Tại $B(6,0)$: $f(6,0) = 6 + 2(0) = 6$.\n- Tại $A(4,2)$: $f(4,2) = 4 + 2(2) = 4 + 4 = 8$.\n\nSo sánh các giá trị, giá trị lớn nhất là 8, đạt tại điểm $(4,2)$.\n\nVậy, giá trị lớn nhất của biểu thức $x+2y$ trên miền nghiệm của hệ bất phương trình đã cho là 8."
+      },
+      {
+        "question": "Cho $\\vec{a} = (1, 2)$ và $\\vec{b} = (3, -1)$. Tính tọa độ của vectơ $\\vec{x} = (\\vec{a} + \\vec{b}) + (2\\vec{a} - \\vec{b})$.",
+        "user_answer": "$(1, 4)$",
+        "correct_answer": "$(3, 6)$",
+        "explanation": "Ta có $\\vec{a} = (1, 2)$ và $\\vec{b} = (3, -1)$.\nVectơ $\\vec{c} = \\vec{a} + \\vec{b} = (1+3, 2+(-1)) = (4, 1)$.\nVectơ $\\vec{d} = 2\\vec{a} - \\vec{b} = 2(1, 2) - (3, -1) = (2, 4) - (3, -1) = (2-3, 4-(-1)) = (-1, 5)$.\nTa cần tìm tọa độ của vectơ $\\vec{x}$ sao cho $\\vec{x} = \\vec{c} + \\vec{d}$.\n$\\vec{x} = (4, 1) + (-1, 5) = (4+(-1), 1+5) = (3, 6)$."
+      }
+    ]
+  }
+}

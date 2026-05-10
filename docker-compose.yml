@@ -29,7 +29,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: edututor_backend
+    container_name: edututor-backend
     # Đổi lệnh chạy sang runserver để nó tự load CSS
     command: >
       sh -c "python manage.py migrate &&
@@ -58,7 +58,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: edututor_frontend
+    container_name: edututor-frontend
     environment:
       NG_ALLOWED_HOSTS: "*"
     ports:
@@ -69,11 +69,11 @@ services:
     depends_on:
       - backend
 
-  ai_service:
+  ai-service:
     build:
       context: ./ai_service
       dockerfile: Dockerfile
-    container_name: edututor_ai
+    container_name: edututor-ai
     # Chạy python main.py
     command: python -u main.py
     environment:
@@ -82,6 +82,9 @@ services:
       - GCP_PROJECT_ID=${GCP_PROJECT_ID}
       - GCP_LOCATION=${GCP_LOCATION}
       - VERTEX_MODEL_ID=${VERTEX_MODEL_ID}
+      - DJANGO_BACKEND_URL=http://backend:8000
+    env_file:
+      - .env
     ports:
       - "8001:8001"
     volumes:

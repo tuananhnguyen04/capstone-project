@@ -20,15 +20,15 @@ export class LessonView implements OnInit {
   itemId!: number;
   learningPath: LearningPath | null = null;
   currentItem: LearningPathItem | null = null;
-  
+
   isLoading = true;
   isCompleting = false;
-  
+
   // UI State
   isSidebarCollapsed = false;
   showPdf = false;
   activeStep = 1; // Phương pháp học hiện tại (1-3)
-  
+
   subject: Subject | null = null;
   selectedDocument: TeacherDocument | null = null;
   safePdfUrl: SafeResourceUrl | null = null;
@@ -41,12 +41,12 @@ export class LessonView implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private learningPathService: LearningPathService
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.pathId = Number(this.route.snapshot.paramMap.get('pathId'));
     this.itemId = Number(this.route.snapshot.paramMap.get('itemId'));
-    
+
     if (isPlatformBrowser(this.platformId)) {
       this.loadData();
     } else {
@@ -60,7 +60,7 @@ export class LessonView implements OnInit {
       next: (res) => {
         this.learningPath = res;
         this.currentItem = res.items.find(i => i.id === this.itemId) || null;
-        
+
         if (this.learningPath?.subject) {
           this.loadSubjectDetails(this.learningPath.subject);
         } else {
@@ -78,7 +78,7 @@ export class LessonView implements OnInit {
     this.subjectService.getSubjectDetail(subjectId).subscribe({
       next: (res) => {
         this.subject = res;
-        
+
         if (res.documents && res.documents.length > 0) {
           this.selectedDocument = res.documents[0];
           if (this.selectedDocument.pdf_file) {
@@ -118,11 +118,11 @@ export class LessonView implements OnInit {
    */
   sendQuickPrompt(prompt: string) {
     if (!this.chatComponent) return;
-    
+
     // Đặt nội dung vào input chat rồi gửi
     this.chatComponent.newMessage = prompt;
     this.chatComponent.sendMessage();
-    
+
     // Cập nhật activeStep dựa trên hành vi
     if (prompt.includes('ví dụ') || prompt.includes('Bài tập') || prompt.includes('bài tập')) {
       this.activeStep = 2;
@@ -133,30 +133,18 @@ export class LessonView implements OnInit {
 
   // ── Context for AI Tutor ──
 
+  /**
+   * Tín hiệu kích hoạt AI Tutor bắt đầu buổi học.
+   * Không còn dùng các câu văn dài dòng, AI sẽ tự động tra cứu tiến độ.
+   */
   get lessonContext(): string {
     if (!this.currentItem) return '';
-    const name = this.currentItem.lesson_title || 
-                 this.currentItem.quiz_title || 
-                 this.currentItem.chapter_name || 
-                 'Kiến thức bổ trợ';
-    
-    const mastery = this.currentItem.mastery_level || 'UNKNOWN';
-    
-    let diagnosis = '';
-    if (mastery === 'RED') diagnosis = ` [CHẨN ĐOÁN: Bạn đang hổng kiến thức phần này nặng, hãy giảng giải cực kỳ chi tiết và chậm rãi cho tôi]`;
-    else if (mastery === 'YELLOW') diagnosis = ` [CHẨN ĐOÁN: Bạn đã biết sơ qua nhưng còn nhầm lẫn, hãy tập trung vào các ví dụ thực tế và mẹo làm bài]`;
-    
-    const errorsList = (this.currentItem as any).error_tags || [];
-    let errors = '';
-    if (errorsList.length > 0) {
-      errors = `\n\n[LỖI SAI TỪ BÀI KIỂM TRA TRƯỚC ĐÓ]\nTrong bài đánh giá đầu vào, tôi đã làm sai các vấn đề sau thuộc phần này:\n`;
-      errorsList.forEach((err: string) => errors += `- ${err}\n`);
-      errors += `\nNHIỆM VỤ CỦA AI: Bạn PHẢI MỞ ĐẦU bằng việc nhắc lại những lỗi sai này, chỉ ra vì sao tôi sai, và tập trung dạy lại chính xác những phần kiến thức tôi bị hổng đó trước khi đi vào lý thuyết chung.`;
-    }
-    
-    const feedback = this.learningPath?.ai_feedback ? ` [Đánh giá tổng quan: ${this.learningPath.ai_feedback}]` : '';
-    
-    return `Tôi đang học bài "${name}" trong lộ trình học môn ${this.learningPath?.subject_name}.${diagnosis}${feedback}${errors}\n\nHãy bắt đầu giảng giải cho tôi kiến thức này một cách cá nhân hóa theo phương pháp Socratic, bám sát NHIỆM VỤ CỦA AI ở trên.`;
+    const name = this.currentItem.lesson_title || this.currentItem.quiz_title || 'bài học';
+    const lessonId = this.currentItem.lesson_id ?? null;
+    const chapterId = this.currentItem.chapter_id || null;
+    // Truyền lesson_id và chapter_id để backend lọc chính xác bài đánh giá
+    const meta = `[lesson_id:${lessonId ?? ''}][chapter_id:${chapterId ?? ''}]`;
+    return `Hãy liệt kê các câu hỏi mà tôi đã làm sai ở phần đánh giá liên quan đến bài ${name}, hãy giải thích, đánh giá điểm yếu và từ đó tạo cho tôi lộ trình học. ${meta}`;
   }
 
   // ── Navigation ──

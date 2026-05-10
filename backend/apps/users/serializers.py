@@ -83,6 +83,7 @@ class LearningPathItemSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     mastery_level = serializers.SerializerMethodField()
     
+    lesson_id = serializers.IntegerField(source='lesson.id', read_only=True, default=None)
     lesson_title = serializers.CharField(source='lesson.title', read_only=True, default='')
     quiz_title = serializers.CharField(source='quiz.title', read_only=True, default='')
     error_tags = serializers.SerializerMethodField()
@@ -90,7 +91,7 @@ class LearningPathItemSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = LearningPathItem
-        fields = ['id', 'item_type', 'lesson_title', 'quiz_title', 'status', 'order_num', 'is_unlocked', 'chapter_name', 'chapter_id', 'mastery_level', 'error_tags', 'topics_list']
+        fields = ['id', 'item_type', 'lesson_id', 'lesson_title', 'quiz_title', 'status', 'order_num', 'is_unlocked', 'chapter_name', 'chapter_id', 'mastery_level', 'error_tags', 'topics_list']
 
     def get_status(self, obj):
         request = self.context.get('request')

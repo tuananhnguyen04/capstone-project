@@ -2,7 +2,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.quiz.models import QuizSubmission
@@ -254,17 +254,271 @@ class UserProgressView(generics.GenericAPIView):
     def get(self, request):
         student_id = request.query_params.get('student_id')
         subject_name = request.query_params.get('subject')
+        
         if not student_id:
             return Response({"error": "Vui lòng cung cấp mã học sinh (student_id)"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Lấy ID chính xác (lesson_id, chapter_id) nếu có — ưu tiên hơn tìm theo tên
+        lesson_id = request.query_params.get('lesson_id')
+        chapter_id_param = request.query_params.get('chapter_id')
+        try: lesson_id = int(lesson_id) if lesson_id else None
+        except: lesson_id = None
+        try: chapter_id_param = int(chapter_id_param) if chapter_id_param else None
+        except: chapter_id_param = None
+
+        # Lấy chapter từ query params và làm sạch (Loại bỏ "Bài 1.", "Chương I.", v.v.)
+        import re
+        raw_target = self.request.query_params.get('chapter', '')
+        target_chapter = re.sub(r'^(Bài|Chương|Topic)\s+\d+[\.\:]\s*', '', raw_target, flags=re.IGNORECASE).strip()
+        if not target_chapter: target_chapter = raw_target
+        
+        # 1. Thống kê điểm số cơ bản
         submissions = QuizSubmission.objects.filter(user_id=student_id)
         if subject_name:
-            submissions = submissions.filter(quiz__subject__name__icontains=subject_name)
+            short_name = subject_name.split()[0]
+            submissions = submissions.filter(
+                Q(quiz__subject__name__icontains=subject_name) |
+                Q(quiz__subject__name__icontains=short_name)
+            )
         stats = submissions.aggregate(avg_score=Avg('score'), total_quizzes=Count('id'))
+        
+        # 2. Lấy thông tin chẩn đoán từ Learning Path (Mastery Map)
+        weak_topics = []
+        mastered_topics = []
+        diagnostic_feedback = ""
+        strategy = ""
+        
+        try:
+            # Tìm Learning Path gần nhất của môn học này
+            path_query = LearningPath.objects.filter(user_id=student_id).order_by('-id')
+            if subject_name:
+                # Tìm kiếm linh hoạt hơn: "Toán học" sẽ khớp với "Toán" và ngược lại
+                short_name = subject_name.split()[0] if subject_name else ""
+                path_query = path_query.filter(
+                    Q(subject__name__icontains=subject_name) | 
+                    Q(subject__name__icontains=short_name)
+                )
+            
+            path = path_query.first()
+            if path:
+                strategy = path.strategy
+                diagnostic_feedback = path.ai_feedback
+                
+                # Lấy các phần kiến thức đang ở mức RED, YELLOW hoặc GREEN
+                progress_items = LearningProgress.objects.filter(
+                    user_id=student_id,
+                    learning_path_item__learning_path=path
+                ).select_related(
+                    'learning_path_item__lesson', 
+                    'learning_path_item__lesson__chapter',
+                    'learning_path_item__topic', 
+                    'learning_path_item__quiz'
+                )
+                
+                for p in progress_items:
+                    # Lấy tiêu đề hiển thị
+                    title = ""
+                    if p.learning_path_item.lesson:
+                        title = p.learning_path_item.lesson.title
+                    elif p.learning_path_item.topic:
+                        title = p.learning_path_item.topic.title
+                    elif p.learning_path_item.quiz:
+                        title = p.learning_path_item.quiz.title
+                    else:
+                        title = "N/A"
+                    
+                    # Lọc theo bài học/chương
+                    if lesson_id:
+                        # Ưu tiên: lọc chính xác theo lesson_id
+                        item_lesson = p.learning_path_item.lesson
+                        if not item_lesson or (hasattr(item_lesson, 'id') and item_lesson.id != lesson_id):
+                            continue
+                    elif chapter_id_param:
+                        # Lọc theo chapter_id
+                        chapter_obj = None
+                        if p.learning_path_item.lesson and p.learning_path_item.lesson.chapter:
+                            chapter_obj = p.learning_path_item.lesson.chapter
+                        if not chapter_obj or chapter_obj.id != chapter_id_param:
+                            continue
+                    elif target_chapter:
+                        # Fallback: lọc theo tên (cũ)
+                        chapter_title = ""
+                        if p.learning_path_item.lesson and p.learning_path_item.lesson.chapter:
+                            chapter_title = p.learning_path_item.lesson.chapter.title
+                        # Chỉ giữ lại nếu tiêu đề khớp chính xác với target_chapter (bài học hiện tại)
+                        is_match = (target_chapter.lower() == title.lower())
+                        if not is_match:
+                            continue
+
+                    if p.mastery_level in ['RED', 'YELLOW']:
+                        weak_topics.append({
+                            "title": title,
+                            "level": p.mastery_level,
+                            "errors": p.error_tags or []
+                        })
+                    elif p.mastery_level == 'GREEN':
+                        mastered_topics.append(title)
+        except Exception as e:
+            print(f"Error fetching path: {e}")
+
+        # 3. Lấy chi tiết các câu làm sai (Wrong Answers History)
+        recent_wrong_details = []
+        seen_q_ids = set()
+        max_questions = 100
+        
+        try:
+            # Lấy các bài thi gần đây (mở rộng phạm vi để tìm đủ câu sai)
+            recent_submissions = submissions.order_by('-submitted_at')[:30]
+            
+            from apps.quiz.models import Question
+            from apps.curriculum.models import Chapter, Lesson, Topic
+
+            # Bước 1: xác định set câu hỏi được phép lọc theo lesson_id / chapter_id
+            allowed_q_ids = None  # None = không giới hạn (fallback về logic cũ)
+
+            if lesson_id:
+                # Trường hợp chính xác nhất: lọc theo lesson_id từ DB
+                allowed_q_ids = set(
+                    Question.objects.filter(
+                        Q(topic__lesson_id=lesson_id) | Q(topic__lesson__id=lesson_id)
+                    ).values_list('id', flat=True)
+                )
+                # Cũng chấp nhận quiz có gắn thẳng với lesson
+                lesson_obj = Lesson.objects.filter(id=lesson_id).first()
+                if lesson_obj and not target_chapter:
+                    import re
+                    target_chapter = re.sub(r'^(Bài|Chương|Topic)\s+\d+[\.\:]\s*', '', lesson_obj.title, flags=re.IGNORECASE).strip()
+                if not allowed_q_ids:
+                    allowed_q_ids = None # Fallback nếu CSDL chưa map
+            elif chapter_id_param:
+                # Lọc theo chapter_id
+                allowed_q_ids = set(
+                    Question.objects.filter(
+                        Q(topic__lesson__chapter_id=chapter_id_param)
+                    ).values_list('id', flat=True)
+                )
+                chapter_obj = Chapter.objects.filter(id=chapter_id_param).first()
+                if chapter_obj:
+                    target_chapter = chapter_obj.title
+                if not allowed_q_ids:
+                    allowed_q_ids = None # Fallback nếu CSDL chưa map
+            
+            # Nếu không có ID hoặc phải fallback (allowed_q_ids = None), dùng logic tìm theo tên
+            parent_chapter_ids = []
+            parent_chapter_titles = []
+            if allowed_q_ids is None and target_chapter:
+                matched_chapters = Chapter.objects.filter(title__icontains=target_chapter)
+                parent_chapter_ids.extend(matched_chapters.values_list('id', flat=True))
+                parent_chapter_titles.extend(matched_chapters.values_list('title', flat=True))
+                
+                matched_lessons = Lesson.objects.filter(title__icontains=target_chapter).select_related('chapter')
+                for l in matched_lessons:
+                    if l.chapter_id: 
+                        parent_chapter_ids.append(l.chapter_id)
+                        parent_chapter_titles.append(l.chapter.title)
+                
+                matched_topics = Topic.objects.filter(title__icontains=target_chapter).select_related('lesson__chapter')
+                for t in matched_topics:
+                    if t.lesson.chapter_id: 
+                        parent_chapter_ids.append(t.lesson.chapter_id)
+                        parent_chapter_titles.append(t.lesson.chapter.title)
+            
+            parent_chapter_titles = list(set(parent_chapter_titles)) # Deduplicate
+            
+            all_wrong_details = []
+            for sub in recent_submissions:
+                answers_data = sub.answers_data or {}
+                q_ids = [int(qid) for qid in answers_data.keys() if qid.isdigit()]
+                
+                # Kiểm tra xem Quiz này có liên quan không
+                quiz_related = False
+                if target_chapter:
+                    if target_chapter.lower() in sub.quiz.title.lower():
+                        quiz_related = True
+                    else:
+                        for pt in parent_chapter_titles:
+                            if pt.lower() in sub.quiz.title.lower():
+                                quiz_related = True
+                                break
+                
+                # Tìm các câu hỏi
+                q_query = Question.objects.filter(id__in=q_ids)
+
+                if allowed_q_ids is not None:
+                    # Lọc chính xác theo lesson_id / chapter_id (chế độ chính xác)
+                    # Cũng cho phép câu hỏi thuộc quiz gắn trực tiếp với lesson/chapter
+                    q_query = q_query.filter(id__in=allowed_q_ids)
+                elif target_chapter and not quiz_related:
+                    # Lọc nghiêm ngặt: Ưu tiên khớp trực tiếp Lesson hoặc Topic trước
+                    # Điều này ngăn việc "Mệnh đề" kéo theo "Tập hợp" chỉ vì cùng chương
+                    lesson_q = Q(topic__lesson__title__icontains=target_chapter) | Q(topic__title__icontains=target_chapter)
+                    
+                    # Kiểm tra xem có câu hỏi nào khớp lesson/topic không
+                    if q_query.filter(lesson_q).exists():
+                        q_query = q_query.filter(lesson_q)
+                    else:
+                        # Nếu không có câu nào khớp lesson, ta mới mở rộng ra Chapter title hoặc parent_chapter
+                        q_query = q_query.filter(
+                            Q(chapter_title__icontains=target_chapter) | 
+                            Q(topic__lesson__chapter__title__icontains=target_chapter) |
+                            Q(topic__lesson__chapter_id__in=parent_chapter_ids) |
+                            Q(chapter_title__in=parent_chapter_titles)
+                        )
+                
+                questions = q_query.prefetch_related('answers')
+                
+                for q in questions:
+                    if q.id in seen_q_ids:
+                        continue
+                        
+                    user_ans_id = answers_data.get(str(q.id))
+                    correct_ans = q.answers.filter(is_correct=True).first()
+                    
+                    # Nếu user làm sai
+                    if not user_ans_id or (correct_ans and str(user_ans_id) != str(correct_ans.id)):
+                        user_ans_obj = q.answers.filter(id=user_ans_id).first() if user_ans_id else None
+                        
+                        # Xác định mức độ liên quan (Priority)
+                        is_match = False
+                        if target_chapter:
+                            if (target_chapter.lower() in q.question_text.lower() or 
+                                target_chapter.lower() in (q.chapter_title or "").lower()):
+                                is_match = True
+                            elif quiz_related:
+                                is_match = True
+                                
+                        all_wrong_details.append({
+                            "question": q.question_text,
+                            "user_answer": user_ans_obj.answer_text if user_ans_obj else "Không trả lời",
+                            "correct_answer": correct_ans.answer_text if correct_ans else "N/A",
+                            "explanation": q.explanation or "",
+                            "chapter": q.chapter_title or (q.topic.lesson.chapter.title if q.topic and q.topic.lesson and q.topic.lesson.chapter else "Chung"),
+                            "is_match": True if allowed_q_ids is not None else is_match  # Nếu đã lọc theo ID, mọọi câu đều is_match
+                        })
+                        seen_q_ids.add(q.id)
+
+            # Sắp xếp: Ưu tiên câu khớp bài học đang chọn
+            all_wrong_details.sort(key=lambda x: x.get('is_match', False), reverse=True)
+            
+            # Lọc nghiêm ngặt: Nếu có target_chapter, chỉ lấy những câu CÓ LIÊN QUAN (is_match=True)
+            if target_chapter:
+                recent_wrong_details = [d for d in all_wrong_details if d.get('is_match')]
+                recent_wrong_details = recent_wrong_details[:max_questions]
+            else:
+                # Nếu không có target, lấy theo thời gian gần nhất (đã có trong list)
+                recent_wrong_details = all_wrong_details[:max_questions]
+        except Exception as e:
+            print(f"Error fetching wrong answers: {e}")
+
         return Response({
             "progress": {
                 "average_score": float(stats.get('avg_score') or 0),
                 "total_quizzes": stats.get('total_quizzes') or 0,
-                "weak_topics": [] 
+                "learning_strategy": strategy,
+                "ai_diagnostic": diagnostic_feedback,
+                "weak_topics": weak_topics,
+                "mastered_topics": mastered_topics,
+                "recent_wrong_answers": recent_wrong_details[:10]
             }
         }, status=status.HTTP_200_OK)
 
