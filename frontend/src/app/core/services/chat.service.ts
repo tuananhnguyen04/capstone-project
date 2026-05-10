@@ -111,13 +111,14 @@ export class ChatService {
   /**
    * Persist message pair to Django
    */
-  saveChatPair(subjectId: number, userMsg: string, aiMsg: string, threadId: string | null = null, sourceMetadata: any[] = []): Observable<any> {
+  saveChatPair(subjectId: number, userMsg: string, aiMsg: string, threadId: string | null = null, sourceMetadata: any[] = [], imageData: string | null = null): Observable<any> {
     return this.http.post(`${this.djangoUrl}/save/`, {
       subject: subjectId,
       user_message: userMsg,
       ai_response: aiMsg,
       thread_id: threadId,
-      source_metadata: sourceMetadata
+      source_metadata: sourceMetadata,
+      image_data: imageData
     });
   }
 

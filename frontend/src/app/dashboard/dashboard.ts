@@ -17,7 +17,7 @@ export class Dashboard implements OnInit {
   subjects: Subject[] = [];
   filteredSubjects: Subject[] = [];
   userName: string = 'Người học';
-  selectedGrade: number | null = null;
+  selectedGrade: number | null = 10;
 
   streak: number = 0;
   totalPoints: number = 0;
@@ -69,7 +69,18 @@ export class Dashboard implements OnInit {
   loadSubjects(): void {
     this.subjectService.getSubjects().subscribe({
       next: (data) => {
-        this.subjects = data;
+        // Lọc các môn học trùng lặp (giữ lại môn học đầu tiên xuất hiện theo tên và khối)
+        const uniqueSubjects: any[] = [];
+        const seen = new Set<string>();
+        for (const sub of data) {
+           const key = `${sub.name}_${sub.grade_level}`;
+           if (!seen.has(key)) {
+               seen.add(key);
+               uniqueSubjects.push(sub);
+           }
+        }
+        
+        this.subjects = uniqueSubjects;
         // Bỏ qua thuật toán tìm lớp mặc định, thay vào đó hiển thị toàn bộ (null)
         this.filterByGrade(this.selectedGrade);
       },

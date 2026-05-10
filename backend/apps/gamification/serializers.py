@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import DailyQuest, Badge, UserBadge, StoreItem, UserInventory
+from .models import DailyQuest, Badge, UserBadge, StoreItem, Inventory
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
@@ -29,7 +29,7 @@ class StoreItemSerializer(serializers.ModelSerializer):
 class UserInventorySerializer(serializers.ModelSerializer):
     item = StoreItemSerializer(read_only=True)
     class Meta:
-        model = UserInventory
+        model = Inventory
         fields = ['id', 'item', 'quantity', 'acquired_at', 'is_used']
 
 class LeaderboardSerializer(serializers.ModelSerializer):

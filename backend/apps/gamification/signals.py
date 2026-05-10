@@ -1,7 +1,8 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
-from .models import UserStat, Badge, UserBadge
+from apps.users.models import UserStat
+from .models import Badge, UserBadge
 
 User = get_user_model()
 

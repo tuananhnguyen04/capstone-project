@@ -45,6 +45,7 @@ class SaveChatPairView(APIView):
         user_message = request.data.get('user_message', '').strip()
         ai_response = request.data.get('ai_response', '').strip()
         source_metadata = request.data.get('source_metadata', [])
+        image_data = request.data.get('image_data')
 
         if not user_message or not ai_response:
             return Response(
@@ -70,12 +71,21 @@ class SaveChatPairView(APIView):
              return Response({"status": "saved_temporarily", "thread_id": thread.id}, status=status.HTTP_201_CREATED)
 
         try:
-            Message.objects.create(
+            user_message_obj = Message.objects.create(
                 thread=thread,
                 user=request.user,
                 role='user',
                 content=user_message
             )
+            
+            if image_data:
+                from .models import Upload
+                Upload.objects.create(
+                    user=request.user,
+                    message=user_message_obj,
+                    image_data=image_data
+                )
+                
             Message.objects.create(
                 thread=thread,
                 user=request.user,

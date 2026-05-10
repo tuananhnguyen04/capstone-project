@@ -19,10 +19,10 @@ class CustomUser(AbstractUser):
     max_streak = models.IntegerField(default=0)
     
     # Legacy/Status fields
-    rank = models.CharField(max_length=50, default='Tập Sự')
+    rank = models.CharField(max_length=50, default='Beginner')
     grade_level = models.IntegerField(default=12)
     last_quest_date = models.DateField(null=True, blank=True)
-    completed_quests = models.JSONField(default=list, blank=True) # Danh sách ID quest đã hoàn thành hôm nay
+    completed_quests = models.JSONField(default=dict, blank=True) # Changed default to dict to match json '{}'
 
     # AI & Chat Preferences
     ai_preferences = models.TextField(blank=True, default="")
@@ -30,6 +30,9 @@ class CustomUser(AbstractUser):
 
     created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'users'
 
     def update_rank(self, commit=True):
         """Calculates and updates the rank string based on total_xp."""
@@ -44,6 +47,28 @@ class CustomUser(AbstractUser):
 
     def __str__(self):
         return f"{self.username} - {self.role}"
+
+class UserStat(models.Model):
+    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='stats')
+    total_xp = models.IntegerField(default=0)
+    lessons_completed = models.IntegerField(default=0)
+    perfect_quizzes = models.IntegerField(default=0)
+    pvp_wins = models.IntegerField(default=0)
+    pvp_games_played = models.IntegerField(default=0)
+    max_win_streak = models.IntegerField(default=0)
+    tower_floor_reached = models.IntegerField(default=0)
+    chat_messages_count = models.IntegerField(default=0)
+    ai_explanations_requested = models.IntegerField(default=0)
+    gems_earned = models.IntegerField(default=0)
+    login_streak = models.IntegerField(default=0)
+    last_login_date = models.DateField(null=True, blank=True)
+    total_sessions = models.IntegerField(default=0)
+    last_active_at = models.DateTimeField(null=True, blank=True)
+    current_subject_id = models.BigIntegerField(null=True, blank=True)
+    current_chapter_id = models.BigIntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'user_stats'
 
 class LearningPath(models.Model):
     """Lộ trình học tập cá nhân hóa — 1 user có 1 path per chương (chapter-test là luồng chính)."""
@@ -81,6 +106,7 @@ class LearningPath(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        db_table = 'learning_paths'
         # Mỗi user chỉ có 1 lộ trình per chương (chapter-based)
         # subject + chapter có thể null để backward-compatible
         ordering = ['-created_at']
@@ -118,6 +144,7 @@ class LearningPathItem(models.Model):
     is_unlocked = models.BooleanField(default=False)
 
     class Meta:
+        db_table = 'learning_path_items'
         ordering = ['order_num']
 
     def __str__(self):
@@ -155,6 +182,7 @@ class LearningProgress(models.Model):
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        db_table = 'learning_progress'
         unique_together = ('user', 'learning_path_item')
 
     def __str__(self):

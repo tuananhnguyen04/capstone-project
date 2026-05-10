@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
-from .models import DailyQuest, Badge, UserBadge, StoreItem, UserInventory
+from .models import DailyQuest, Badge, UserBadge, StoreItem, Inventory
 from .serializers import (
     DailyQuestSerializer, LeaderboardSerializer, UserBadgeSerializer,
     UserInventorySerializer, BadgeSerializer, StoreItemSerializer
@@ -127,7 +127,7 @@ class SubmitQuestView(generics.GenericAPIView):
             elif user.last_quest_date == today:
                 pass
             else:
-                freeze_item = UserInventory.objects.filter(user=user, item__item_type='STREAK_FREEZE', quantity__gt=0).first()
+                freeze_item = Inventory.objects.filter(user=user, item__item_type='STREAK_FREEZE', quantity__gt=0).first()
                 if freeze_item:
                     freeze_item.quantity -= 1
                     freeze_item.save()
@@ -217,7 +217,7 @@ class UserInventoryListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return UserInventory.objects.filter(user=self.request.user, quantity__gt=0)
+        return Inventory.objects.filter(user=self.request.user, quantity__gt=0)
 
 class PurchaseItemView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -239,7 +239,7 @@ class PurchaseItemView(generics.GenericAPIView):
         user.save()
         
         # Thêm vào kho đồ
-        inventory_item, created = UserInventory.objects.get_or_create(
+        inventory_item, created = Inventory.objects.get_or_create(
             user=user,
             item=item,
             defaults={'quantity': 1}

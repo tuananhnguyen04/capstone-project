@@ -33,6 +33,7 @@ class Battle(models.Model):
     expires_at  = models.DateTimeField(null=True, blank=True)  # Auto-expire pending battles
 
     class Meta:
+        db_table = 'battles'
         ordering = ['-created_at']
         verbose_name = 'Trận Đấu'
         verbose_name_plural = 'Trận Đấu'
@@ -60,6 +61,7 @@ class BattleResult(models.Model):
     submitted_at  = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        db_table = 'battle_results'
         unique_together = ('battle', 'player')  # One result per player per battle
         verbose_name = 'Kết Quả Trận Đấu'
         verbose_name_plural = 'Kết Quả Trận Đấu'

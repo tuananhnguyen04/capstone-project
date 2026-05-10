@@ -28,6 +28,9 @@ class Quiz(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        db_table = 'quizzes'
+
     def __str__(self):
         return f"[{self.quiz_type}] {self.title}"
 
@@ -80,6 +83,9 @@ class Question(models.Model):
     order_num = models.IntegerField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        db_table = 'questions'
+
     def __str__(self):
         prefix = f"[{self.get_difficulty_level_display()}]"
         return f"{prefix} Q{self.order_num}: {self.question_text[:60]}"
@@ -93,6 +99,7 @@ class Answer(models.Model):
     order_num = models.IntegerField(default=0)
 
     class Meta:
+        db_table = 'answers'
         ordering = ['order_num']
 
     def __str__(self):
@@ -115,6 +122,9 @@ class QuizSubmission(models.Model):
     bloom_analysis = models.JSONField(default=dict, blank=True)
     passed = models.BooleanField(default=False)
     submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'quiz_submissions'
 
     def __str__(self):
         return f"{self.user.username} - {self.quiz.title} - {self.score}%"

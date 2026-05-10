@@ -105,8 +105,9 @@ export class ChatComponent implements OnInit, OnChanges, AfterViewChecked {
     
     this.chatService.getChatHistory(threadId).subscribe({
       next: (history: ChatMessage[]) => {
-        this.messages = history.map(m => ({
+        this.messages = history.map((m: any) => ({
           ...m,
+          imageUrl: m.image_data,
           safeHtml: this.parseMarkdown(m.content, false)
         }));
         this.shouldScroll = true;
@@ -146,6 +147,23 @@ export class ChatComponent implements OnInit, OnChanges, AfterViewChecked {
       const pId = params.get('pathId');
       if (pId) {
         this.pathId = Number(pId);
+      }
+      const tId = params.get('threadId');
+      if (tId) {
+        this.hasStartedAutoMessage = true;
+        this.selectThread(tId);
+      } else if (isPlatformBrowser(this.platformId) && this.subjectId && this.lessonContext) {
+        // Fallback to sessionStorage if URL doesn't have it (e.g. navigation without preserving query params)
+        const sessionThread = sessionStorage.getItem(`lesson_thread_${this.subjectId}_${this.lessonContext!.substring(0,20)}`);
+        if (sessionThread) {
+           this.hasStartedAutoMessage = true;
+           this.selectThread(sessionThread);
+           
+           // Restore URL
+           const url = new URL(window.location.href);
+           url.searchParams.set('threadId', sessionThread);
+           window.history.replaceState({}, '', url.toString());
+        }
       }
     });
 
@@ -513,11 +531,23 @@ export class ChatComponent implements OnInit, OnChanges, AfterViewChecked {
               text, // The original user message text
               assistantMsg.content, // The full AI response content
               this.currentThreadId,
-              assistantMsg.citations || [] // [NEW] Lưu trích dẫn
+              assistantMsg.citations || [], // [NEW] Lưu trích dẫn
+              imgData // Pass the image data
             ).subscribe({
               next: (res) => {
                  this.currentThreadId = res.thread_id;
                  this.loadThreads();
+                 
+                 // Add threadId to URL without reloading
+                 if (isPlatformBrowser(this.platformId)) {
+                   const url = new URL(window.location.href);
+                   url.searchParams.set('threadId', res.thread_id);
+                   window.history.replaceState({}, '', url.toString());
+                   
+                   if (this.isEmbedded && this.lessonContext) {
+                     sessionStorage.setItem(`lesson_thread_${this.subject?.id}_${this.lessonContext!.substring(0,20)}`, res.thread_id);
+                   }
+                 }
               },
               error: (err) => console.error('Failed to persist chat history', err)
             });

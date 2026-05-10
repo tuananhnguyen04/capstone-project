@@ -31,7 +31,17 @@ export class SelectSubject implements OnInit {
     // Tải danh sách môn học và lộ trình đang có của user
     this.subjectService.getSubjects().subscribe({
       next: (subs) => {
-        this.subjects = subs;
+        // Lọc các môn học trùng lặp (giữ lại môn học đầu tiên xuất hiện theo tên và khối)
+        const uniqueSubjects: any[] = [];
+        const seen = new Set<string>();
+        for (const sub of subs) {
+           const key = `${sub.name}_${sub.grade_level}`;
+           if (!seen.has(key)) {
+               seen.add(key);
+               uniqueSubjects.push(sub);
+           }
+        }
+        this.subjects = uniqueSubjects;
         this.learningPathService.getLearningPaths().subscribe({
           next: (paths) => {
             this.learningPaths = paths;
