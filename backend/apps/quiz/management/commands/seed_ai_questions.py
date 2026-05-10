@@ -37,7 +37,8 @@ class Command(BaseCommand):
             return
 
         self.stdout.write(f"Bat dau chien dich nap du lieu cho {topics.count()} bai hoc con thieu...")
-        ai_url = "http://localhost:8001/api/v1/generate-quiz"
+        ai_base_url = getattr(settings, 'AI_SERVICE_BASE_URL', 'http://ai_service:8001').rstrip('/')
+        ai_url = f"{ai_base_url}/api/v1/generate-quiz"
         headers = {"X-AI-Service-Key": settings.AI_SERVICE_KEY}
 
         for topic in topics:

@@ -1,12 +1,16 @@
 import os
+import sys
 import django
 import requests
 import json
-from django.conf import settings
+
+# Add the parent directory to sys.path so we can import django settings
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 
+from django.conf import settings
 from apps.quiz.models import Question
 
 def reclassify_bloom():
@@ -20,7 +24,8 @@ def reclassify_bloom():
 
     print(f"🔄 Đang phân loại Bloom cho {questions.count()} câu hỏi...")
 
-    ai_url = "http://localhost:8001/api/v1/analyze-bloom" # Giả định AI service có endpoint này hoặc dùng chat completion
+    ai_base_url = getattr(settings, 'AI_SERVICE_BASE_URL', 'http://ai_service:8001').rstrip('/')
+    ai_url = f"{ai_base_url}/api/v1/analyze-bloom"
     # Nếu không có endpoint analyze-bloom, ta dùng logic custom gọi GPT/Vertex trực tiếp hoặc qua 1 endpoint general
     
     # Ở đây tôi sẽ dùng cách gom nhóm gửi lên AI Service

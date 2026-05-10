@@ -138,7 +138,8 @@ SIMPLE_JWT = {
 
 # AI Service Configuration
 AI_SERVICE_KEY = os.environ.get('AI_SERVICE_KEY', 'dev-ai-key-edututor-2024')
-AI_SERVICE_URL = os.environ.get('AI_SERVICE_URL', 'http://localhost:8001/api/v1/extract-toc')
+AI_SERVICE_BASE_URL = os.environ.get('AI_SERVICE_URL', 'http://localhost:8001').rstrip('/')
+AI_SERVICE_URL = f"{AI_SERVICE_BASE_URL}/api/v1/extract-toc"
 
 # Google OAuth2
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')

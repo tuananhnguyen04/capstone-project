@@ -8,7 +8,8 @@
 .subject-page {
   min-height: 100vh;
   background: #080c14;
-  padding: 60px 24px 80px;
+  padding: 80px 24px 80px;
+
   position: relative;
   overflow: hidden;
   font-family: 'Inter', sans-serif;
@@ -316,8 +317,54 @@
 }
 .subject-card:hover .card-accent-bar { transform: scaleX(1); }
 
+/* ── Back Dashboard Button ── */
+.btn-back-dashboard {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  backdrop-filter: blur(8px);
+}
+
+.btn-back-dashboard i {
+  font-size: 0.75rem;
+  transition: transform 0.3s;
+}
+
+.btn-back-dashboard:hover {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(99, 102, 241, 0.3);
+  color: #818cf8;
+  transform: translateX(-4px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+}
+
+.btn-back-dashboard:hover i {
+  transform: translateX(-2px);
+}
+
 /* ── Responsive ── */
 @media (max-width: 640px) {
-  .subject-page { padding: 40px 16px 60px; }
+  .subject-page { padding: 80px 16px 60px; }
+  .btn-back-dashboard {
+    top: 16px;
+    left: 16px;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+  }
+  .btn-back-dashboard span { display: none; } /* Hide text on mobile to save space */
   .subjects-grid { grid-template-columns: 1fr; }
 }
+

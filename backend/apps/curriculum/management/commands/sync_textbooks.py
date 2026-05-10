@@ -7,9 +7,8 @@ from apps.subjects.models import Subject, SubjectDocument
 from apps.curriculum.models import Chapter, Lesson, Topic, ContentChunk
 
 def get_ai_service_url():
-    # Helper to get AI Service URL from settings or environment
-    url = os.environ.get('AI_SERVICE_URL', 'http://127.0.0.1:8001/api/v1/extract-toc')
-    return url
+    # Prefer settings.AI_SERVICE_URL which handles Docker/Local context correctly
+    return getattr(settings, 'AI_SERVICE_URL', 'http://ai_service:8001/api/v1/extract-toc')
 
 class Command(BaseCommand):
     help = 'Sync textbook content with AI Service (Silent Mode for Windows)'

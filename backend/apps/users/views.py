@@ -99,8 +99,10 @@ class GoogleLoginView(generics.GenericAPIView):
                 "refresh_token": str(refresh),
                 "user": CustomUserSerializer(user).data
             }, status=status.HTTP_200_OK)
-        except ValueError:
-            return Response({"error": "Token Google không hợp lệ"}, status=status.HTTP_401_UNAUTHORIZED)
+        except ValueError as e:
+            return Response({"error": f"Token Google không hợp lệ: {str(e)}"}, status=status.HTTP_401_UNAUTHORIZED)
+        except Exception as e:
+            return Response({"error": f"Lỗi hệ thống khi đăng nhập Google: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class UserRoleView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated]
