@@ -388,8 +388,6 @@ class UserProgressView(generics.GenericAPIView):
                 if lesson_obj and not target_chapter:
                     import re
                     target_chapter = re.sub(r'^(Bài|Chương|Topic)\s+\d+[\.\:]\s*', '', lesson_obj.title, flags=re.IGNORECASE).strip()
-                if not allowed_q_ids:
-                    allowed_q_ids = None # Fallback nếu CSDL chưa map
             elif chapter_id_param:
                 # Lọc theo chapter_id
                 allowed_q_ids = set(

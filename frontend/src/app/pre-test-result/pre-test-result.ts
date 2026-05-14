@@ -33,6 +33,14 @@ export class PreTestResult implements OnInit, OnDestroy {
     return this.score >= 80;
   }
 
+  get correctCount(): number {
+    return this.questions.filter(q => this.userAnswers[q.id] === this.getCorrectAnswerId(q)).length;
+  }
+
+  get wrongCount(): number {
+    return Math.max((this.questions?.length || 0) - this.correctCount, 0);
+  }
+
   private pollInterval: any;
 
   constructor(

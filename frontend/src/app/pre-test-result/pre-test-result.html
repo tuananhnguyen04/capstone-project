@@ -1,96 +1,138 @@
 <div class="result-page">
-    <div class="result-card">
-        <!-- Evaluating State -->
-        <ng-container *ngIf="resultStatus === 'evaluating'">
-            <div class="spinner-container">
-                <div class="spinner-ring"></div>
-                <div class="spinner-icon">
-                    <i class="fa-solid fa-robot"></i>
-                </div>
+    <!-- Evaluating State -->
+    <section class="state-panel" *ngIf="resultStatus === 'evaluating'">
+        <div class="spinner-container">
+            <div class="spinner-ring"></div>
+            <div class="spinner-icon">
+                <i class="fa-solid fa-robot"></i>
             </div>
-            <h2 class="title text-gradient">AI đang phân tích bài làm</h2>
-            <p class="subtitle">Hệ thống đang phát hiện lỗ hổng kiến thức và xây dựng lộ trình học thích hợp nhất...</p>
-            
-            <div class="progress-bar">
-                <div class="progress-fill"></div>
-            </div>
-        </ng-container>
+        </div>
+        <p class="eyebrow">AI Learning Path</p>
+        <h2 class="title text-gradient">AI đang phân tích bài làm</h2>
+        <p class="subtitle">Hệ thống đang phát hiện lỗ hổng kiến thức và xây dựng lộ trình học thích hợp nhất...</p>
+        <div class="progress-bar">
+            <div class="progress-fill"></div>
+        </div>
+    </section>
 
-        <!-- Completed State -->
-        <ng-container *ngIf="resultStatus === 'completed'">
-            <div class="success-icon" [class.mastered]="isMastered">
-                <i class="fa-solid" [class.fa-trophy]="isMastered" [class.fa-check]="!isMastered"></i>
-            </div>
-            <h2 class="title text-white" *ngIf="!isMastered">Hoàn tất phân tích!</h2>
-            <h2 class="title text-gradient" *ngIf="isMastered">TUYỆT VỜI! BẠN ĐÃ THÔNG THẠO</h2>
-            <div class="score-display">
-                {{score}}<span class="score-percent">%</span>
-            </div>
-
-            <!-- BLOOM ANALYSIS CHART -->
-            <div class="bloom-chart-container" *ngIf="bloomAnalysis">
-                <h4 class="chart-title">Phân tích năng lực chuẩn Bloom</h4>
-                <div class="canvas-wrapper">
-                    <canvas id="bloomRadarChart"></canvas>
-                </div>
-            </div>
-
-            <p class="feedback-text" *ngIf="aiFeedback">"{{ aiFeedback }}"</p>
-            
-            <div class="mastery-badge-container" *ngIf="isMastered">
-                <div class="mastery-badge">
-                    <i class="fas fa-award"></i>
-                    <span>BẠN ĐÃ LÀ BẬC THẦY CHƯƠNG NÀY</span>
-                </div>
-                <p class="subtitle mt-4">Điểm số ấn tượng! Bạn đã nắm vững các kiến thức trọng tâm và có thể bỏ qua lộ trình học bù để tiến thẳng tới chương tiếp theo.</p>
-            </div>
-
-            <p class="subtitle mb-8" *ngIf="!isMastered">AI đã soạn xong lộ trình học cá nhân hóa dành riêng cho bạn!</p>
-
-            <div class="actions">
-                <button class="btn-primary" (click)="startLearning()" [class.btn-mastered]="isMastered">
-                    <i class="fa-solid" [class.fa-rocket]="!isMastered" [class.fa-arrow-right]="isMastered"></i> 
-                    {{ isMastered ? 'Khám phá chương tiếp theo' : 'Bắt đầu học theo lộ trình AI' }}
-                </button>
-                <button class="btn-secondary" (click)="goToDashboard()">
-                    Về Dashboard
-                </button>
-            </div>
-            
-            <!-- Review Answers Section -->
-            <div class="review-section mt-8" *ngIf="questions && questions.length > 0">
-                <h3 class="review-title">Xem lại bài làm</h3>
-                <div class="questions-list">
-                    <div *ngFor="let q of questions; let i = index" class="question-item" [ngClass]="{'is-correct': userAnswers[q.id] === getCorrectAnswerId(q), 'is-wrong': userAnswers[q.id] !== getCorrectAnswerId(q)}">
-                        <div class="q-header">
-                            <span class="q-num">Câu {{i + 1}}:</span>
-                            <span class="q-status">
-                                <i class="fas fa-check-circle text-green-500" *ngIf="userAnswers[q.id] === getCorrectAnswerId(q)"></i>
-                                <i class="fas fa-times-circle text-red-500" *ngIf="userAnswers[q.id] !== getCorrectAnswerId(q)"></i>
-                            </span>
-                        </div>
-                        <p class="q-text">{{q.question_text}}</p>
-                        <div class="answers-grid">
-                            <div *ngFor="let ans of q.answers" class="ans-opt" 
-                                 [ngClass]="{'selected': userAnswers[q.id] === ans.id, 'correct': ans.is_correct}">
-                                {{ans.answer_text}}
-                            </div>
-                        </div>
+    <!-- Completed State -->
+    <section class="result-shell" *ngIf="resultStatus === 'completed'">
+        <header class="result-hero">
+            <div class="result-summary">
+                <div class="status-row">
+                    <div class="success-icon" [class.mastered]="isMastered">
+                        <i class="fa-solid" [class.fa-trophy]="isMastered" [class.fa-check]="!isMastered"></i>
+                    </div>
+                    <div>
+                        <p class="eyebrow">{{ subjectName || 'Đánh giá đầu vào' }}</p>
+                        <h1 class="title text-white" *ngIf="!isMastered">Hoàn tất phân tích!</h1>
+                        <h1 class="title text-gradient" *ngIf="isMastered">Bạn đã thông thạo chương này</h1>
                     </div>
                 </div>
-            </div>
-        </ng-container>
 
-        <!-- Error State -->
-        <ng-container *ngIf="resultStatus === 'error'">
-            <div class="error-icon">
-                <i class="fa-solid fa-triangle-exclamation"></i>
+                <div class="score-block">
+                    <span class="score-label">Điểm tổng quan</span>
+                    <div class="score-display">{{score}}<span class="score-percent">%</span></div>
+                    <p class="chapter-name" *ngIf="chapterTitle">{{ chapterTitle }}</p>
+                </div>
+
+                <div class="insight-strip">
+                    <div class="insight-item">
+                        <span class="insight-value">{{ questions.length || 0 }}</span>
+                        <span class="insight-label">Câu đã làm</span>
+                    </div>
+                    <div class="insight-item">
+                        <span class="insight-value">{{ correctCount }}</span>
+                        <span class="insight-label">Câu đúng</span>
+                    </div>
+                    <div class="insight-item danger">
+                        <span class="insight-value">{{ wrongCount }}</span>
+                        <span class="insight-label">Cần ôn lại</span>
+                    </div>
+                </div>
+
+                <div class="mastery-badge-container" *ngIf="isMastered">
+                    <div class="mastery-badge">
+                        <i class="fas fa-award"></i>
+                        <span>Đã làm chủ chương này</span>
+                    </div>
+                    <p class="subtitle">Điểm số ấn tượng! Bạn có thể bỏ qua lộ trình học bù và chuyển sang chương tiếp theo.</p>
+                </div>
+
+                <p class="subtitle" *ngIf="!isMastered">AI đã soạn xong lộ trình học cá nhân hóa dựa trên các câu bạn vừa làm.</p>
+
+                <div class="actions">
+                    <button class="btn-primary" (click)="startLearning()" [class.btn-mastered]="isMastered">
+                        <i class="fa-solid" [class.fa-rocket]="!isMastered" [class.fa-arrow-right]="isMastered"></i>
+                        {{ isMastered ? 'Khám phá chương tiếp theo' : 'Bắt đầu học theo lộ trình AI' }}
+                    </button>
+                    <button class="btn-secondary" (click)="goToDashboard()">
+                        Về Dashboard
+                    </button>
+                </div>
             </div>
-            <h2 class="title text-white">Phân tích thất bại</h2>
-            <p class="subtitle mb-8">Rất tiếc vì sự cố hệ thống. AI Evaluator hiện không thể xử lý.</p>
-            <button class="btn-secondary" (click)="goToDashboard()">
-                Trở về Dashboard
-            </button>
-        </ng-container>
-    </div>
+
+            <aside class="analysis-panel">
+                <div class="bloom-chart-container" *ngIf="bloomAnalysis">
+                    <div class="section-heading">
+                        <p class="eyebrow">Bloom radar</p>
+                        <h2>Phân tích năng lực</h2>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="bloomRadarChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="feedback-panel" *ngIf="aiFeedback">
+                    <i class="fa-solid fa-sparkles"></i>
+                    <p class="feedback-text">"{{ aiFeedback }}"</p>
+                </div>
+            </aside>
+        </header>
+
+        <!-- Review Answers Section -->
+        <section class="review-section" *ngIf="questions && questions.length > 0">
+            <div class="review-heading">
+                <div>
+                    <p class="eyebrow">Chi tiết bài làm</p>
+                    <h2 class="review-title">Xem lại câu trả lời</h2>
+                </div>
+                <div class="review-summary">
+                    <span class="pill good">{{ correctCount }} đúng</span>
+                    <span class="pill bad">{{ wrongCount }} cần xem lại</span>
+                </div>
+            </div>
+
+            <div class="questions-list">
+                <article *ngFor="let q of questions; let i = index" class="question-item" [ngClass]="{'is-correct': userAnswers[q.id] === getCorrectAnswerId(q), 'is-wrong': userAnswers[q.id] !== getCorrectAnswerId(q)}">
+                    <div class="q-header">
+                        <span class="q-num">Câu {{i + 1}}</span>
+                        <span class="q-status">
+                            <i class="fas fa-check-circle text-green-500" *ngIf="userAnswers[q.id] === getCorrectAnswerId(q)"></i>
+                            <i class="fas fa-times-circle text-red-500" *ngIf="userAnswers[q.id] !== getCorrectAnswerId(q)"></i>
+                        </span>
+                    </div>
+                    <p class="q-text">{{q.question_text}}</p>
+                    <div class="answers-grid">
+                        <div *ngFor="let ans of q.answers" class="ans-opt"
+                             [ngClass]="{'selected': userAnswers[q.id] === ans.id, 'correct': ans.is_correct}">
+                            {{ans.answer_text}}
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+    </section>
+
+    <!-- Error State -->
+    <section class="state-panel" *ngIf="resultStatus === 'error'">
+        <div class="error-icon">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h2 class="title text-white">Phân tích thất bại</h2>
+        <p class="subtitle">Rất tiếc vì sự cố hệ thống. AI Evaluator hiện không thể xử lý.</p>
+        <button class="btn-secondary" (click)="goToDashboard()">
+            Trở về Dashboard
+        </button>
+    </section>
 </div>

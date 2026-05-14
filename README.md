@@ -51,6 +51,30 @@ Chỉnh sửa các giá trị trong file `.env`:
 docker-compose up -d --build
 ```
 
+Hoặc dùng Docker Compose v2:
+```bash
+docker compose up -d --build
+```
+
+Các service sẽ chạy cùng lúc:
+- Frontend: http://localhost:4200
+- Backend: http://localhost:8000
+- AI Service: http://localhost:8001/docs
+- MySQL: localhost:3307
+- Redis: localhost:6379
+
+Nếu muốn nạp dữ liệu sách/môn học sau khi stack đã chạy:
+```bash
+docker compose --profile setup up backend-setup
+```
+
+Xem log khi cần debug:
+```bash
+docker compose logs -f backend
+docker compose logs -f ai-service
+docker compose logs -f frontend
+```
+
 ### Bước 4: Khởi Tạo Tự Động (Migration & Data)
 Chạy lệnh setup để tự động migrate database và nạp dữ liệu sách giáo khoa:
 

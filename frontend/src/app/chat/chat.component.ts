@@ -465,7 +465,8 @@ export class ChatComponent implements OnInit, OnChanges, AfterViewChecked {
     let contextTitle = this.subject.name;
     if (this.selectedDocument) contextTitle = this.selectedDocument.title;
 
-    const lessonContext = `[Môn học: ${this.subject.name}] [Tài liệu: ${contextTitle}] ${text}`;
+    const scopedText = this.withEmbeddedLessonScope(text);
+    const lessonContext = `[Môn học: ${this.subject.name}] [Tài liệu: ${contextTitle}] ${scopedText}`;
 
     // Build prior chat history (exclude the placeholder we just added)
     const historyForApi = this.messages.slice(0, -2).map(m => ({
@@ -575,6 +576,26 @@ export class ChatComponent implements OnInit, OnChanges, AfterViewChecked {
         this.cdr.detectChanges();
       }
     });
+  }
+
+  private withEmbeddedLessonScope(text: string): string {
+    if (!this.isEmbedded || !this.lessonContext) return text;
+    if (/\[lesson_id:\d*\]|\[chapter_id:\d*\]/.test(text)) return text;
+
+    const lessonId = this.lessonContext.match(/\[lesson_id:(\d+)\]/)?.[1];
+    const chapterId = this.lessonContext.match(/\[chapter_id:(\d+)\]/)?.[1];
+    const lessonName = this.lessonContext
+      .match(/liên quan đến bài (.*?), hãy giải thích/)?.[1]
+      ?.replace(/\[lesson_id:\d*\]|\[chapter_id:\d*\]/g, '')
+      .trim();
+
+    const scopeParts = [
+      lessonName ? `[Bài học hiện tại: ${lessonName}]` : '',
+      lessonId ? `[lesson_id:${lessonId}]` : '',
+      chapterId ? `[chapter_id:${chapterId}]` : '',
+    ].filter(Boolean);
+
+    return scopeParts.length ? `${text} ${scopeParts.join(' ')}` : text;
   }
 
   clearChat(): void {

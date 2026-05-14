@@ -137,6 +137,110 @@
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.1), transparent);
 }
 
+/* ══════ GRADE TABS ══════ */
+.grade-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  max-width: 760px;
+  margin: 0 auto 22px;
+  padding: 8px;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 20px;
+}
+
+.grade-tab {
+  min-height: 62px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: 'Inter', sans-serif;
+  transition: background .25s, border-color .25s, color .25s, transform .25s;
+}
+
+.grade-tab:hover {
+  color: #c7d2fe;
+  background: rgba(99,102,241,.08);
+}
+
+.grade-tab.active {
+  color: #f8fafc;
+  background: linear-gradient(135deg, rgba(99,102,241,.25), rgba(139,92,246,.18));
+  border-color: rgba(129,140,248,.35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 12px 34px rgba(0,0,0,.22);
+}
+
+.grade-label {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.08rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.grade-count {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.08);
+  color: #94a3b8;
+  font-size: .72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.grade-tab.active .grade-count {
+  color: #c7d2fe;
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.12);
+}
+
+.grade-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 26px;
+  padding: 18px 22px;
+  background: linear-gradient(135deg, rgba(255,255,255,.045), rgba(255,255,255,.02));
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 20px;
+}
+
+.overview-kicker {
+  margin: 0 0 4px;
+  color: #818cf8;
+  font-size: .72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+
+.grade-overview h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.55rem;
+  font-weight: 900;
+}
+
+.grade-overview p:last-child {
+  max-width: 520px;
+  margin: 0;
+  color: #64748b;
+  font-size: .92rem;
+  font-weight: 600;
+  line-height: 1.55;
+  text-align: right;
+}
+
 /* ══════ SUBJECTS GRID ══════ */
 .subjects-grid {
   display: grid;
@@ -365,6 +469,21 @@
     font-size: 0.8rem;
   }
   .btn-back-dashboard span { display: none; } /* Hide text on mobile to save space */
+  .grade-tabs {
+    grid-template-columns: 1fr;
+    padding: 6px;
+  }
+  .grade-tab {
+    min-height: 54px;
+  }
+  .grade-overview {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px;
+  }
+  .grade-overview p:last-child {
+    text-align: left;
+  }
   .subjects-grid { grid-template-columns: 1fr; }
 }
-

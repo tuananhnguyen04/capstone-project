@@ -2,6 +2,7 @@ services:
   db:
     image: mysql:8.0
     container_name: edututor_db
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_NAME:-edututor_db}
       MYSQL_USER: ${DB_USER:-user}
@@ -20,33 +21,45 @@ services:
   redis:
     image: redis:7-alpine
     container_name: edututor_redis
+    restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "${REDIS_EXTERNAL_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: edututor-backend
-    # Đổi lệnh chạy sang runserver để nó tự load CSS
+    restart: unless-stopped
     command: >
       sh -c "python manage.py migrate &&
              python manage.py runserver 0.0.0.0:8000"
+    env_file:
+      - path: .env
+        required: false
     environment:
-      DEBUG: "True"
-      SECRET_KEY: "django-insecure-key-tam-thoi"
-      DB_ENGINE: "django.db.backends.mysql"
+      DEBUG: ${DEBUG:-True}
+      SECRET_KEY: ${SECRET_KEY:-django-insecure-key-tam-thoi}
+      DB_ENGINE: ${DB_ENGINE:-django.db.backends.mysql}
       DB_NAME: ${DB_NAME:-edututor_db}
       DB_USER: ${DB_USER:-user}
       DB_PASSWORD: ${DB_PASSWORD:-password}
       DB_HOST: db
       DB_PORT: "3306"
-    env_file:
-      - .env
+      AI_SERVICE_URL: http://ai-service:8001
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:-dev-ai-key-edututor-2024}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-internal-service-key-2024}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
-      - "8000:8000"
+      - "${BACKEND_EXTERNAL_PORT:-8000}:8000"
     volumes:
       - ./backend:/app
       - static_volume:/app/staticfiles
@@ -54,48 +67,94 @@ services:
       db:
         condition: service_healthy
 
+  backend-setup:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: edututor-backend-setup
+    profiles:
+      - setup
+    command: >
+      sh -c "python manage.py migrate &&
+             python scripts/init_data.py &&
+             python manage.py sync_textbooks"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DEBUG: ${DEBUG:-True}
+      SECRET_KEY: ${SECRET_KEY:-django-insecure-key-tam-thoi}
+      DB_ENGINE: ${DB_ENGINE:-django.db.backends.mysql}
+      DB_NAME: ${DB_NAME:-edututor_db}
+      DB_USER: ${DB_USER:-user}
+      DB_PASSWORD: ${DB_PASSWORD:-password}
+      DB_HOST: db
+      DB_PORT: "3306"
+      AI_SERVICE_URL: http://ai-service:8001
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:-dev-ai-key-edututor-2024}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-internal-service-key-2024}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: edututor-frontend
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
     environment:
       NG_ALLOWED_HOSTS: "*"
     ports:
-      - "4200:4200"
+      - "${FRONTEND_EXTERNAL_PORT:-4200}:4200"
     volumes:
       - ./frontend:/app
       - /app/node_modules
     depends_on:
-      - backend
+      backend:
+        condition: service_started
 
   ai-service:
     build:
       context: ./ai_service
       dockerfile: Dockerfile
     container_name: edututor-ai
-    # Chạy python main.py
+    restart: unless-stopped
     command: python -u main.py
-    environment:
-      - PORT=8001
-      - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials.json
-      - GCP_PROJECT_ID=${GCP_PROJECT_ID}
-      - GCP_LOCATION=${GCP_LOCATION}
-      - VERTEX_MODEL_ID=${VERTEX_MODEL_ID}
-      - DJANGO_BACKEND_URL=http://backend:8000
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      PORT: 8001
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-/app/credentials.json}
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-gia-su-ai-489717}
+      GCP_LOCATION: ${GCP_LOCATION:-us-central1}
+      VERTEX_MODEL_ID: ${VERTEX_MODEL_ID:-gemini-2.5-flash-lite}
+      AGENT_BUILDER_LOCATION: ${AGENT_BUILDER_LOCATION:-global}
+      DATA_STORE_ID: ${DATA_STORE_ID:-kho-tri-thuc-tong-hop_1774869602375_gcs_store}
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:-dev-ai-key-edututor-2024}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-internal-service-key-2024}
+      DJANGO_BACKEND_URL: http://backend:8000
     ports:
-      - "8001:8001"
+      - "${AI_EXTERNAL_PORT:-8001}:8001"
     volumes:
       - ./ai_service:/app
       - ./backend/media:/app/media
     depends_on:
-      - backend
-      - redis
+      backend:
+        condition: service_started
+      redis:
+        condition: service_healthy
 
 volumes:
   mysql_data:
   redis_data:
   static_volume:
-  media_volume:

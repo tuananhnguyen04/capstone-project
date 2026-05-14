@@ -81,4 +81,5 @@ temp_ssr.html
 
 # AI service secrets
 ai_service/credentials.json
+ai_service/gia-su-ai-*.json
 ai_service/scratch/

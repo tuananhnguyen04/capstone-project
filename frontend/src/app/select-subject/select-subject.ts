@@ -15,6 +15,8 @@ export class SelectSubject implements OnInit {
   subjects: any[] = [];
   learningPaths: any[] = [];
   isLoading = true;
+  gradeLevels: number[] = [];
+  activeGrade: number | null = null;
 
   constructor(
     private subjectService: SubjectService,
@@ -42,6 +44,11 @@ export class SelectSubject implements OnInit {
            }
         }
         this.subjects = uniqueSubjects;
+        this.gradeLevels = [...new Set(uniqueSubjects
+          .map(sub => sub.grade_level)
+          .filter((grade): grade is number => typeof grade === 'number'))]
+          .sort((a, b) => a - b);
+        this.activeGrade = this.gradeLevels[0] ?? null;
         this.learningPathService.getLearningPaths().subscribe({
           next: (paths) => {
             this.learningPaths = paths;
@@ -56,6 +63,29 @@ export class SelectSubject implements OnInit {
 
   hasLearningPath(subjectId: number) {
     return this.learningPaths.some(p => p.subject.id === subjectId);
+  }
+
+  get filteredSubjects() {
+    if (!this.activeGrade) return this.subjects;
+    return this.subjects.filter(subject => subject.grade_level === this.activeGrade);
+  }
+
+  get activeGradeSubjectCount() {
+    return this.filteredSubjects.length;
+  }
+
+  getPathCountByGrade(grade: number) {
+    return this.subjects
+      .filter(subject => subject.grade_level === grade)
+      .filter(subject => this.hasLearningPath(subject.id)).length;
+  }
+
+  getSubjectCountByGrade(grade: number) {
+    return this.subjects.filter(subject => subject.grade_level === grade).length;
+  }
+
+  setActiveGrade(grade: number) {
+    this.activeGrade = grade;
   }
 
   getLearningPathId(subjectId: number) {
