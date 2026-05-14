@@ -1,9 +1,15 @@
 node_modules
 .angular
 dist
+coverage
+.cache
 .vscode
+.idea
 .git
+.gitignore
 *.log
 npm-debug.log
 yarn-error.log
+.env
+.env.*
 .DS_Store

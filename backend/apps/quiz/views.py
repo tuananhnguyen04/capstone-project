@@ -340,19 +340,10 @@ class ChapterTestView(APIView):
         ).prefetch_related('answers').select_related('topic')
 
         if all_q.count() < 5:
-            print(f"DEBUG: Not enough questions for chapter {chapter_id} (found {all_q.count()}). Trying fallback to all questions of the subject...")
-            # Fallback: Lay bat ky cau hoi nao thuoc cung mon hoc (ke ca qua Quiz hoac Topic)
-            all_q = Question.objects.filter(
-                models.Q(topic__lesson__chapter__subject=chapter.subject) | 
-                models.Q(quiz__subject=chapter.subject)
-            ).distinct().prefetch_related('answers')
-            
-            if all_q.count() < 5:
-                return Response(
-                    {"error": f"Môn học {chapter.subject.name} hiện chưa có đủ câu hỏi (mới có {all_q.count()} câu). Đang trong quá trình nạp dữ liệu AI..."},
-                    status=status.HTTP_404_NOT_FOUND
-                )
-            print(f"DEBUG: Fallback successful. Found {all_q.count()} total questions in subject.")
+            return Response(
+                {"error": f"Chương {chapter.title} hiện chưa có đủ câu hỏi đúng phạm vi (mới có {all_q.count()} câu). Vui lòng nạp dữ liệu AI cho chương này trước khi làm bài đánh giá."},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
         selected_questions = self._select_balanced_questions(all_q, chapter)
 

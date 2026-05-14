@@ -39,12 +39,35 @@
   <main *ngIf="!isLoading" class="subjects-container">
     <div class="section-label">
       <span class="label-line"></span>
-      <span>Chọn môn học</span>
+      <span>Chọn khối và môn học</span>
       <span class="label-line"></span>
     </div>
 
+    <div class="grade-tabs" role="tablist" aria-label="Chọn khối lớp">
+      <button *ngFor="let grade of gradeLevels"
+              type="button"
+              class="grade-tab"
+              role="tab"
+              [class.active]="activeGrade === grade"
+              [attr.aria-selected]="activeGrade === grade"
+              (click)="setActiveGrade(grade)">
+        <span class="grade-label">Khối {{ grade }}</span>
+        <span class="grade-count">
+          {{ getPathCountByGrade(grade) > 0 ? getPathCountByGrade(grade) + ' đang học' : getSubjectCountByGrade(grade) + ' môn' }}
+        </span>
+      </button>
+    </div>
+
+    <div class="grade-overview" *ngIf="activeGrade">
+      <div>
+        <p class="overview-kicker">Đang xem</p>
+        <h2>Khối {{ activeGrade }}</h2>
+      </div>
+      <p>{{ activeGradeSubjectCount }} môn học sẵn sàng để AI đánh giá và tạo lộ trình cá nhân hóa.</p>
+    </div>
+
     <div class="subjects-grid">
-      <div *ngFor="let subject of subjects; let i = index"
+      <div *ngFor="let subject of filteredSubjects; let i = index"
            class="subject-card"
            [class.has-path]="hasLearningPath(subject.id)"
            [style.--delay]="(i * 80) + 'ms'"

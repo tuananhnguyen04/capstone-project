@@ -78,8 +78,8 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
 # ─── Learning Path Serializers ───────────────────────────────────────────────
 
 class LearningPathItemSerializer(serializers.ModelSerializer):
-    chapter_name = serializers.CharField(source='topic.chapter.title', read_only=True)
-    chapter_id = serializers.IntegerField(source='topic.chapter.id', read_only=True)
+    chapter_name = serializers.SerializerMethodField()
+    chapter_id = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
     mastery_level = serializers.SerializerMethodField()
     
@@ -124,6 +124,20 @@ class LearningPathItemSerializer(serializers.ModelSerializer):
         if obj.item_type == 'LESSON' and obj.lesson:
             return [t.title for t in obj.lesson.topics.all()]
         return []
+
+    def get_chapter_name(self, obj):
+        if obj.lesson and obj.lesson.chapter:
+            return obj.lesson.chapter.title
+        if obj.topic and obj.topic.lesson and obj.topic.lesson.chapter:
+            return obj.topic.lesson.chapter.title
+        return ''
+
+    def get_chapter_id(self, obj):
+        if obj.lesson and obj.lesson.chapter:
+            return obj.lesson.chapter.id
+        if obj.topic and obj.topic.lesson and obj.topic.lesson.chapter:
+            return obj.topic.lesson.chapter.id
+        return None
 
 class LearningPathSerializer(serializers.ModelSerializer):
     items = LearningPathItemSerializer(many=True, read_only=True)

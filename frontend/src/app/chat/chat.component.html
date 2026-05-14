@@ -59,17 +59,16 @@
 
     <!-- Chat History / Threads list -->
     <ng-container *ngIf="threads.length > 0">
-      <div class="ls-section-label" style="margin-top: 15px;"><span>Lịch sử gần đây</span></div>
-      <nav class="ls-threads" style="max-height: 200px; overflow-y: auto;">
+      <div class="ls-section-label ls-history-label"><span>Lịch sử gần đây</span></div>
+      <nav class="ls-threads">
         <button
           *ngFor="let thread of threads"
           class="ls-thread-btn ls-func-btn"
           [class.active]="currentThreadId === thread.id"
           (click)="selectThread(thread.id)"
-          [title]="thread.title"
-          style="width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 10px 15px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: var(--text-2); text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
+          [title]="thread.title">
           <i class="far fa-message"></i>
-          <span class="ls-thread-title" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ thread.title }}</span>
+          <span class="ls-thread-title">{{ thread.title }}</span>
         </button>
       </nav>
       <div class="ls-divider"></div>
@@ -167,14 +166,22 @@
         </div>
 
         <!-- Messages -->
-        <div *ngFor="let msg of messages" class="message-wrapper" [ngClass]="msg.role"
-             [style.display]="(msg.role === 'assistant' && !msg.content && !msg.statusText && isLoading) ? 'none' : ''">
+        <div *ngFor="let msg of messages" class="message-wrapper" [ngClass]="msg.role">
           <div class="message-meta" *ngIf="msg.role === 'assistant'">
             <div class="mini-hex"><i class="fas fa-robot"></i></div>
             <span>AI Tutor</span>
           </div>
           <div class="message-bubble">
             <img *ngIf="msg.imageUrl" [src]="msg.imageUrl" class="chat-attached-img" alt="Attached image">
+            <div class="ai-thinking-card" *ngIf="msg.role === 'assistant' && isLoading && !msg.content && !msg.statusText">
+              <div class="thinking-copy">
+                <span class="thinking-title">AI Tutor đang suy nghĩ</span>
+                <span class="thinking-subtitle">Đang đọc ngữ cảnh và chuẩn bị câu trả lời</span>
+              </div>
+              <div class="thinking-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+            </div>
             <!-- Status chip shown while streaming (tool running) -->
             <div class="ai-status-chip" *ngIf="msg.statusText && !msg.content">
               <span class="status-spinner"></span>{{ msg.statusText }}
@@ -194,14 +201,6 @@
           </div>
         </div>
 
-        <!-- Typing indicator (shown ONLY when nothing is streaming yet) -->
-        <div *ngIf="isLoading && messages.length > 0 && messages[messages.length-1].role === 'user'" class="message-wrapper assistant">
-          <div class="message-meta">
-            <div class="mini-hex"><i class="fas fa-robot"></i></div>
-            <span>AI Tutor đang soạn câu trả lời...</span>
-          </div>
-          <div class="typing-indicator"><span></span><span></span><span></span></div>
-        </div>
       </div>
 
       <!-- Chat Input Area -->

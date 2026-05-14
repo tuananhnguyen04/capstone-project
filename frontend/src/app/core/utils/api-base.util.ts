@@ -16,12 +16,12 @@ export function getBackendUrl(platformId: Object): string {
 
 /**
  * Trả về base URL của AI Service.
- * - Nếu chạy trên Server (SSR): dùng tên service Docker "ai_service"
+ * - Nếu chạy trên Server (SSR): dùng tên service Docker "ai-service"
  * - Nếu chạy trên Trình duyệt: dùng localhost
  */
 export function getAiServiceUrl(platformId: Object): string {
   if (isPlatformServer(platformId)) {
-    return 'http://ai_service:8001';
+    return 'http://ai-service:8001';
   }
   return 'http://localhost:8001';
 }

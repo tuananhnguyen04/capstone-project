@@ -184,13 +184,34 @@ async def planner_node(state: AgentState):
     
     # Nếu có từ khóa chẩn đoán nhưng chưa gọi tool ở bước 4
     if needs_progress_check and not has_just_checked and state.get("student_id"):
+        import re
+        lesson_id = None
+        chapter_id = None
+        scoped_chapter = ""
+
+        lid_match = re.search(r'\[lesson_id:(\d+)\]', last_msg_content)
+        cid_match = re.search(r'\[chapter_id:(\d+)\]', last_msg_content)
+        lesson_name_match = re.search(r'\[Bài học hiện tại:\s*([^\]]+)\]', last_msg_content)
+        if lid_match:
+            lesson_id = int(lid_match.group(1))
+        if cid_match:
+            chapter_id = int(cid_match.group(1))
+        if lesson_name_match:
+            scoped_chapter = lesson_name_match.group(1).strip()
+
+        tool_args = {
+            "student_id": int(state.get("student_id")),
+            "subject": subject,
+            "chapter": scoped_chapter
+        }
+        if lesson_id:
+            tool_args["lesson_id"] = lesson_id
+        if chapter_id:
+            tool_args["chapter_id"] = chapter_id
+
         tool_call = {
             "name": "check_student_progress",
-            "args": {
-                "student_id": int(state.get("student_id")), 
-                "subject": subject,
-                "chapter": "" # Để trống để lấy rộng hơn hoặc trích xuất từ content
-            },
+            "args": tool_args,
             "id": "manual_check_" + str(state.get("student_id"))
         }
         return {"messages": [AIMessage(content="", tool_calls=[tool_call])], "intent": intent}
